@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>晚安小熊的魔法立体书屋 · 《刷牙超人小宇》</title>
+    <link rel="icon" type="image/png" href="./assets/images/brand_avatar.png" />
+    <link rel="preload" as="image" href="./assets/images/brand_avatar.png" />
+    <script type="module" crossorigin src="./assets/index-DynNBkfA.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-WQ86bDMu.css">
+  </head>
+  <body class="mode-warm">
+    <div id="app" class="app-root">
+      <!-- 柔和暖水彩纸纹与氛围底层 -->
+      <div class="stage-backdrop" aria-hidden="true">
+        <div class="paper-grain"></div>
+        <div class="ambient-glow ambient-glow--warm"></div>
+        <div class="ambient-glow ambient-glow--moon"></div>
+      </div>
+
+      <!-- 3D 可 360° 旋转的立体折纸绘本画布 -->
+      <canvas id="room-canvas" class="room-canvas" aria-label="小宇的折纸立体书"></canvas>
+
+      <header id="room-hud" class="room-hud chrome" inert>
+        <div class="book-brand"><img src="./assets/images/brand_avatar.png" alt="" />小宇立体书</div>
+        <div class="header-actions">
+          <span class="star-count" id="medal-count" aria-label="探索星 0/3">0/3 ★</span>
+          <button id="theme-toggle" aria-label="切换到月光" title="日夜切换">🌙</button>
+          <button id="replay-btn" aria-label="重播翻书" title="重播翻书">↻</button>
+          <button id="bgm-toggle" aria-label="音效开关" aria-pressed="true" title="音效开关">🔊</button>
+        </div>
+      </header>
+      <div id="story-toast" class="story-toast" role="status" aria-live="polite"></div>
+      <div id="room-controls" class="room-controls chrome" inert>
+        <nav class="view-strip" aria-label="观赏机位">
+          <button data-turn="-1" aria-label="向左转动 32 度">‹</button>
+          <button data-preset="full" aria-pressed="true">全景</button>
+          <button data-preset="bedroom" aria-pressed="false">卧室</button>
+          <button data-preset="castle" aria-pressed="false">城堡</button>
+          <button data-preset="overhead" aria-pressed="false">俯视</button>
+          <button data-turn="1" aria-label="向右转动 32 度">›</button>
+        </nav>
+        <nav class="story-dock" aria-label="故事活动">
+          <button data-action="open-brushing"><span aria-hidden="true">🪥</span> 刷牙打怪</button>
+          <button data-action="open-video"><span aria-hidden="true">▶</span> 看动画</button>
+          <button data-action="open-book"><span aria-hidden="true">📖</span> 翻绘本</button>
+        </nav>
+      </div>
+      <section id="welcome-curtain" class="welcome-curtain" aria-label="欢迎进入小宇立体书">
+        <div class="welcome-heading">
+          <div class="author-mark"><img src="./assets/images/brand_avatar.png" alt="" />晚安小熊绘本</div>
+          <h1>刷牙超人小宇</h1>
+          <p>三只糖果怪兽，藏进了牙齿城堡。</p>
+        </div>
+        <button id="enter-room-btn" class="enter-btn"><span aria-hidden="true">✦</span> 翻开立体书</button>
+      </section>
+
+      <!-- 2. 故事联动互动小游戏：「刷牙超人打怪小游戏」浮层 -->
+      <section
+        id="brushing-modal"
+        class="overlay-modal brushing-modal is-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="brushing-title"
+      >
+        <div class="brushing-shell">
+          <div class="brushing-header">
+            <div class="brushing-title-wrap">
+              <h2 id="brushing-title" class="brushing-title">🫧 刷牙超人打怪小游戏</h2>
+              <span id="brushing-progress-text" class="brushing-progress-pill">已赶跑 0 / 3 只小怪兽</span>
+            </div>
+            <button type="button" id="brushing-close-btn" class="close-pill">
+              ← 回折纸书屋
+            </button>
+          </div>
+
+          <div class="brushing-beats" aria-hidden="true">
+            <span class="beat-pill is-active" data-beat="1">1 挤上白云泡泡</span>
+            <span class="beat-arrow">→</span>
+            <span class="beat-pill" data-beat="2">2 刷跑三只怪兽</span>
+            <span class="beat-arrow">→</span>
+            <span class="beat-pill" data-beat="3">3 变身刷牙超人</span>
+          </div>
+
+          <div class="brushing-stage">
+            <canvas
+              id="brushing-canvas"
+              class="brushing-canvas"
+              aria-label="小宇的牙齿城堡刷牙互动区"
+            ></canvas>
+
+            <!-- Beat 1 挤泡泡大按钮 -->
+            <button type="button" id="brushing-foam-btn" class="brushing-foam-btn">
+              <span>✨ 点牙刷挤上白云泡泡</span>
+            </button>
+          </div>
+
+          <div class="brushing-footer">
+            <img src="./assets/images/brand_avatar.png" alt="" class="brushing-footer-avatar" aria-hidden="true" />
+            <p id="brushing-prompt" class="brushing-prompt">
+              第一步：点一点黄色星星牙刷，挤上香喷喷的白云泡泡！
+            </p>
+          </div>
+
+          <!-- Beat 3 胜利高光浮层：真实手绘超人小宇 + 荣誉徽章 + 双出口 -->
+          <div id="brushing-victory" class="brushing-victory is-hidden">
+            <div class="victory-card">
+              <div class="victory-hero-wrap">
+                <div class="victory-rays" aria-hidden="true"></div>
+                <img
+                  src="./assets/cutouts/xiaoyu_superhero.png"
+                  alt="变身刷牙超人的小宇"
+                  class="victory-hero-img"
+                />
+              </div>
+              <span class="victory-badge">🏅 已点亮「刷牙小超人 ⭐」徽章</span>
+              <h3 class="victory-title">哇！变身刷牙超人！</h3>
+              <p class="victory-desc">
+                太棒啦！每颗小牙齿都亮晶晶，小宇披上天蓝色超人披风啦！
+              </p>
+              <div class="victory-actions">
+                <button type="button" id="victory-watch-btn" class="victory-btn victory-btn--primary">
+                  ▶ 看《刷牙超人小宇》有声动画
+                </button>
+                <button type="button" id="victory-return-btn" class="victory-btn victory-btn--secondary">
+                  ← 带着超人披风回折纸书屋
+                </button>
+                <button type="button" id="victory-replay-btn" class="victory-replay-link">
+                  再玩一次刷牙游戏
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 晚安小熊魔法影院浮层（单版精选有声动画，播片自动暂停 3D 渲染省电） -->
+      <section
+        id="cinema-modal"
+        class="overlay-modal cinema-modal is-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cinema-title"
+      >
+        <div class="cinema-shell">
+          <div class="cinema-header">
+            <div class="cinema-top-row">
+              <div class="cinema-title-group">
+                <span class="cinema-kicker">晚安小熊魔法影院 · 睡前故事时光</span>
+                <h2 id="cinema-title" class="cinema-title">《刷牙超人小宇》· 有声动画绘本</h2>
+              </div>
+
+              <button type="button" id="cinema-close-btn" class="close-pill">
+                ← 回折纸书屋
+              </button>
+            </div>
+          </div>
+
+          <div class="cinema-stage">
+            <div class="video-frame">
+              <video
+                id="story-video"
+                class="story-video"
+                playsinline
+                webkit-playsinline="true"
+                x5-playsinline="true"
+                x5-video-player-type="h5"
+                x5-video-orientation="portrait"
+                preload="metadata"
+                poster="./assets/images/desk_storybook.jpg"
+              >
+                <source src="./assets/video/ep01_v9_2_story.mp4" type="video/mp4" />
+                您的浏览器暂不支持 HTML5 视频播放。
+              </video>
+
+              <div id="video-loading" class="video-loading is-hidden" aria-live="polite">
+                <span class="video-spinner" aria-hidden="true"></span>
+                <span>故事加载中…</span>
+              </div>
+
+              <button
+                type="button"
+                id="video-center-play"
+                class="video-center-play is-hidden"
+                aria-label="播放或继续观看动画"
+              >
+                <span>▶</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="cinema-controls">
+            <button type="button" id="video-play-toggle" class="ctrl-btn" aria-label="播放或暂停">
+              ❚❚
+            </button>
+
+            <div class="progress-wrap">
+              <input
+                type="range"
+                id="video-seek"
+                class="video-seek"
+                min="0"
+                max="100"
+                step="0.1"
+                value="0"
+                aria-label="播放进度"
+              />
+              <div class="time-row">
+                <span id="video-time-current">00:00</span>
+                <span class="video-story-desc">
+                  轻柔晚安配乐与温柔讲述，陪宝贝安心刷牙甜美入睡
+                </span>
+                <span id="video-time-duration">00:00</span>
+              </div>
+            </div>
+
+            <button type="button" id="video-mute-toggle" class="ctrl-btn" aria-label="静音开关">
+              🔊
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. 8 页暖水彩图文绘本翻页阅读器浮层 -->
+      <section
+        id="book-modal"
+        class="overlay-modal book-modal is-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="book-reader-title"
+      >
+        <div class="book-shell">
+          <div class="book-header">
+            <div class="book-header-left">
+              <img src="./assets/images/brand_avatar.png" alt="" class="book-mini-avatar" />
+              <div>
+                <h2 id="book-reader-title" class="book-title">《刷牙超人小宇》· 水彩绘本</h2>
+                <p id="book-chapter" class="book-chapter">第 1 页 · 晚上八点半</p>
+              </div>
+            </div>
+
+            <button type="button" id="book-close-btn" class="close-pill">
+              ✕ 回折纸书屋
+            </button>
+          </div>
+
+          <div id="book-spread" class="book-spread">
+            <div class="book-art-col">
+              <div class="book-art-frame" id="book-art-frame">
+                <img
+                  id="book-page-img"
+                  alt="刷牙超人小宇 第1页插画"
+                  class="book-page-img"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="book-swipe-hint" aria-hidden="true">划屏翻页</span>
+                <span id="book-page-badge" class="book-page-badge">1 / 8</span>
+              </div>
+            </div>
+
+            <div class="book-text-col">
+              <div class="book-story-card" id="book-story-card">
+                <div class="book-quote-mark" aria-hidden="true">✦</div>
+                <div id="book-story-lines" class="book-story-lines"></div>
+                <p id="book-story-tip" class="book-story-tip"></p>
+              </div>
+
+              <div class="book-nav-row">
+                <button type="button" id="book-prev-btn" class="book-nav-btn">
+                  ← 上一页
+                </button>
+                <div id="book-dots" class="book-dots" role="tablist" aria-label="选择绘本页码"></div>
+                <button type="button" id="book-next-btn" class="book-nav-btn book-nav-btn--next">
+                  下一页 →
+                </button>
+              </div>
+
+              <!-- 底部温和定制轻提示卡 -->
+              <div class="custom-cta-card">
+                <div class="custom-cta-body">
+                  <p class="custom-cta-text">
+                    ✨ 想把主角<strong>小宇</strong>换成你家宝贝的名字和模样？支持照片转绘或特征定制专属绘本
+                  </p>
+                </div>
+                <button type="button" id="toggle-sheet-btn" class="custom-cta-btn">
+                  看角色样卡
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 角色设定参考小抽屉 -->
+          <div id="sheet-popover" class="sheet-popover is-hidden" aria-label="宝贝形象定制示例">
+            <div class="sheet-card">
+              <div class="sheet-head">
+                <strong>🎨 宝贝专属形象定妆示例（小宇）</strong>
+                <button type="button" id="close-sheet-btn" class="sheet-close">收起</button>
+              </div>
+              <img
+                id="sheet-img"
+                data-src="./assets/images/character_sheet.jpg"
+                alt="刷牙超人小宇角色定妆示例"
+                class="sheet-img"
+                loading="lazy"
+                decoding="async"
+              />
+              <p class="sheet-caption">
+                提供宝贝照片或外貌特征与小名，即可绘制专属发型、神态与小睡衣，让整本暖水彩绘本与有声动画里都是自家宝贝（照片仅用于绘制，交付后即删）。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+  </body>
+</html>
