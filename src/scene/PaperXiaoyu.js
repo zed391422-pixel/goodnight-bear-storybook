@@ -1,7 +1,51 @@
 import * as THREE from 'three';
 import { CUTOUT_ASSETS } from '../data/storyData.js';
-import { createBackSilhouetteTexture } from './OrigamiTextures.js';
+import { createBackSilhouetteTexture, loadPaperArt } from './OrigamiTextures.js';
 import { createSoftGlowTexture } from './WatercolorTextures.js';
+
+const obstacles = [
+  { x: -2.26, z: -.08, r: .53 }, { x: 1.36, z: .08, r: .8 },
+  { x: -1.24, z: 1.32, r: .49 }, { x: 2.18, z: 1.28, r: .50 }
+];
+function onPage(p) { return Math.abs(p.x) <= 3.06 && Math.abs(p.z) <= 2.02; }
+function clearLine(a, b) {
+  const dx = b.x-a.x, dz = b.z-a.z, len2 = dx*dx + dz*dz;
+  return obstacles.every(o => {
+    const t = len2 ? THREE.MathUtils.clamp(((o.x-a.x)*dx + (o.z-a.z)*dz)/len2, 0, 1) : 0;
+    return Math.hypot(a.x+t*dx-o.x, a.z+t*dz-o.z) >= o.r - .002;
+  });
+}
+const detours = obstacles.flatMap(o => Array.from({length: 12}, (_, i) => {
+  const angle = i * Math.PI / 6, r = o.r + .08;
+  return { x: o.x + r * Math.cos(angle), z: o.z + r * Math.sin(angle) };
+})).filter(p => onPage(p) && clearLine(p,p));
+
+// Only build a visibility graph when the direct path intersects a paper stand.
+function route(start, end) {
+  if (clearLine(start, end)) return [end];
+  const points = [start, end, ...detours];
+  const costs = points.map(() => Infinity), previous = [], visited = new Set();
+  costs[0] = 0;
+  while (true) {
+    let best = -1;
+    for (let i=0; i<points.length; i++) {
+      if (!visited.has(i) && costs[i] < (best < 0 ? Infinity : costs[best])) best=i;
+    }
+    if (best < 0) return [];
+    if (best === 1) break;
+    visited.add(best);
+    const a = points[best];
+    points.forEach((b,i) => {
+      const cost = costs[best] + Math.hypot(a.x-b.x, a.z-b.z);
+      if (!visited.has(i) && cost < costs[i] && clearLine(a,b)) {
+        costs[i] = cost; previous[i] = best;
+      }
+    });
+  }
+  const path = [];
+  for (let i=1; i!==0; i=previous[i]) path.unshift(points[i]);
+  return path;
+}
 
 /**
  * 纸片立体小宇（使用真实 Gemini 手绘透明贴纸切图 + 奶油棉纸背面 + 折纸底座卡舌 + Paper Mario 跳跃与翻面转向）
@@ -24,6 +68,7 @@ export class PaperXiaoyu {
     // Movement & animation state
     this.position = new THREE.Vector3(-0.35, 0.28, 0.72);
     this.targetPos = null;
+    this.waypoints = [];
     this.moveSpeed = 2.05;
     this.walkPhase = 0;
     this.idlePhase = 0;
@@ -37,7 +82,6 @@ export class PaperXiaoyu {
 
     this.jumpTimer = 0;
     this.superheroMode = false;
-    this.unfoldAngle = 0; // 0 = upright, -Math.PI*0.46 = folded flat
 
     // Cutout textures (front + matching cream cotton-paper back silhouette)
     this.poses = {
@@ -48,7 +92,7 @@ export class PaperXiaoyu {
     this.activePoseKey = 'front';
 
     this._buildStandeeMesh();
-    this._loadCutoutTextures();
+    this.artReady = this._loadCutoutTextures();
 
     this.group.position.copy(this.position);
     this._syncSurfaceHeight();
@@ -142,31 +186,28 @@ export class PaperXiaoyu {
   }
 
   _loadCutoutTextures() {
-    const loadOne = (key, url) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        const frontTex = new THREE.Texture(img);
-        frontTex.colorSpace = THREE.SRGBColorSpace;
-        frontTex.anisotropy = 4;
-        frontTex.needsUpdate = true;
+    const loadOne = (key, url) => loadPaperArt(url).then(img => {
+      const frontTex = new THREE.Texture(img);
+      frontTex.colorSpace = THREE.SRGBColorSpace;
+      frontTex.anisotropy = 4;
+      frontTex.needsUpdate = true;
 
-        const backTex = createBackSilhouetteTexture(img);
-        this.poses[key] = {
-          frontTex,
-          backTex,
-          aspect: img.naturalWidth / Math.max(1, img.naturalHeight)
-        };
-        if (this.activePoseKey === key || (key === 'front' && !this.frontMat.map)) {
-          this._applyPose(this.activePoseKey, true);
-        }
+      const backTex = createBackSilhouetteTexture(img);
+      this.poses[key] = {
+        frontTex,
+        backTex,
+        aspect: img.naturalWidth / Math.max(1, img.naturalHeight)
       };
-      img.src = url;
-    };
-
-    loadOne('front', CUTOUT_ASSETS.xiaoyuFront);
-    loadOne('walk', CUTOUT_ASSETS.xiaoyuThreeQuarter);
-    loadOne('superhero', CUTOUT_ASSETS.xiaoyuSuperhero);
+      if (this.activePoseKey === key || (key === 'front' && !this.frontMat.map)) {
+        this._applyPose(this.activePoseKey, true);
+      }
+    });
+    return Promise.all([
+      loadOne('front', CUTOUT_ASSETS.xiaoyuFront),
+      loadOne('walk', CUTOUT_ASSETS.xiaoyuThreeQuarter),
+      loadOne('side', CUTOUT_ASSETS.xiaoyuSide),
+      loadOne('superhero', CUTOUT_ASSETS.xiaoyuSuperhero)
+    ]);
   }
 
   _applyPose(poseKey, force = false) {
@@ -175,9 +216,9 @@ export class PaperXiaoyu {
     if (!pose || !pose.frontTex) return;
 
     this.activePoseKey = poseKey;
-    this.frontMat.map = pose.frontTex;
+    this.frontMat.map = this.isMirrored ? pose.backTex : pose.frontTex;
     this.frontMat.needsUpdate = true;
-    this.backMat.map = pose.backTex;
+    this.backMat.map = this.isMirrored ? pose.frontTex : pose.backTex;
     this.backMat.needsUpdate = true;
 
     // Superhero cutout is slightly wider (flowing cape!), so keep height nicely balanced
@@ -203,24 +244,26 @@ export class PaperXiaoyu {
   }
 
   setUnfoldFactor(t) {
-    // t=0 folded almost flat (~8°), t=1 completely upright (90°)
+    // Interpolate around the crease from flat to upright.
     const clamped = Math.max(0, Math.min(1.15, t));
-    this.unfoldPivot.rotation.x = -(1 - clamped) * Math.PI * 0.46;
+    this.unfoldPivot.rotation.x = -(1 - clamped) * Math.PI / 2;
   }
 
   setTarget(x, z) {
     const c = this._clampPosition(x, z);
-    this.targetPos = new THREE.Vector3(c.x, this.getSurfaceY(c.x, c.z), c.z);
+    this.waypoints = route(this.position, c);
+    this.targetPos = this.waypoints.shift() ?? null;
   }
 
   teleportTo(x, z) {
     const c = this._clampPosition(x, z);
     this.position.set(c.x, this.getSurfaceY(c.x, c.z), c.z);
-    this.targetPos = null;
+    this.clearTarget();
     this.group.position.copy(this.position);
   }
 
   clearTarget() {
+    this.waypoints.length = 0;
     this.targetPos = null;
   }
 
@@ -230,28 +273,15 @@ export class PaperXiaoyu {
 
   _clampPosition(x, z) {
     // Keep Paper-Xiaoyu safely inside the open two-page spread margins
-    let cx = Math.max(-2.65, Math.min(2.65, x));
-    let cz = Math.max(-0.98, Math.min(1.66, z));
-
-    // Soft push-out circles around staggered midground pop-up standees
-    const obstacles = [
-      { x: -2.26, z: -0.08, r: 0.58 }, // Nightlight moon-bear card
-      { x: 1.36, z: 0.08, r: 0.82 },   // Candy Monsters & Tooth Castle
-      { x: -1.24, z: 1.32, r: 0.54 },  // Mini 8-page storybook standee
-      { x: 2.18, z: 1.28, r: 0.58 }    // Glowing magic storybook standee
-    ];
-
+    let cx = THREE.MathUtils.clamp(x, -3.06, 3.06);
+    let cz = THREE.MathUtils.clamp(z, -2.02, 2.02);
     for (const ob of obstacles) {
-      const dx = cx - ob.x;
-      const dz = cz - ob.z;
-      const d = Math.hypot(dx, dz);
-      if (d < ob.r && d > 0.0001) {
-        cx = ob.x + (dx / d) * ob.r;
-        cz = ob.z + (dz / d) * ob.r;
+      const dx = cx-ob.x, dz = cz-ob.z, d = Math.hypot(dx,dz);
+      if (d < ob.r) {
+        cx = ob.x + (d ? dx/d : 0)*ob.r;
+        cz = ob.z + (d ? dz/d : 1)*ob.r;
       }
     }
-    cx = Math.max(-2.65, Math.min(2.65, cx));
-    cz = Math.max(-0.98, Math.min(1.66, cz));
     return { x: cx, z: cz };
   }
 
@@ -268,19 +298,21 @@ export class PaperXiaoyu {
     let moveZ = 0;
 
     if (manualVelocity && (Math.abs(manualVelocity.x) > 0.02 || Math.abs(manualVelocity.z) > 0.02)) {
-      this.targetPos = null;
+      this.clearTarget();
       moveX = manualVelocity.x;
       moveZ = manualVelocity.z;
     } else if (this.targetPos) {
       const dx = this.targetPos.x - this.position.x;
       const dz = this.targetPos.z - this.position.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > 0.06) {
-        const speedFactor = Math.min(1, dist / 0.35);
+      if (dist > 0.035) {
+        const speedFactor = Math.min(1, dist / (dt * this.moveSpeed), this.waypoints.length ? 1 : .22 + dist / .32);
         moveX = (dx / dist) * speedFactor;
         moveZ = (dz / dist) * speedFactor;
       } else {
-        this.targetPos = null;
+        this.position.x = this.targetPos.x;
+        this.position.z = this.targetPos.z;
+        this.targetPos = this.waypoints.shift() ?? null;
       }
     }
 
@@ -311,7 +343,7 @@ export class PaperXiaoyu {
 
     // Swap idle vs walking pose (when not in Superhero Cape mode)
     if (!this.superheroMode) {
-      const wantPose = this.isMoving ? 'walk' : 'front';
+      const wantPose = this.isMoving ? (Math.abs(moveX) > .75 ? 'side' : 'walk') : 'front';
       if (this.activePoseKey !== wantPose) {
         this._applyPose(wantPose);
       }
@@ -320,7 +352,7 @@ export class PaperXiaoyu {
     }
 
     // Smooth Paper Mario 3D flip turn animation (rotates smoothly through 90° and swaps artwork mirror)
-    let flipYaw = 0;
+    let flipYaw = this.isMirrored ? Math.PI : 0;
     if (this.flipProgress > 0) {
       const prev = this.flipProgress;
       this.flipProgress = Math.min(1, this.flipProgress + dt * 5.2);
@@ -328,8 +360,8 @@ export class PaperXiaoyu {
         this.isMirrored = this.pendingMirror;
         this._applyPose(this.activePoseKey, true);
       }
-      // Smooth sine bell from 0 -> PI/2 -> 0 (gives crisp 3D edge-on paper flip while keeping front facing viewer!)
-      flipYaw = Math.sin(this.flipProgress * Math.PI) * (Math.PI * 0.48) * this.facingDir;
+      // Exchange the illustrated face at the edge-on midpoint of a full half-turn.
+      flipYaw = Math.PI * (this.pendingMirror ? this.flipProgress : 1 - this.flipProgress);
       if (this.flipProgress >= 1) {
         this.flipProgress = 0;
       }

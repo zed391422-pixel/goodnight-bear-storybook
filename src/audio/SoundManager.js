@@ -119,6 +119,7 @@ export class SoundManager {
   }
 
   playMagicBloom(volume = 0.55) {
+    if (!this.bgmEnabled) return;
     try {
       const clone = this.magicSfx.cloneNode();
       clone.volume = volume;
@@ -146,7 +147,7 @@ export class SoundManager {
   }
 
   playPageFlip() {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.bgmEnabled) return;
     const now = this.ctx.currentTime;
     // Soft cotton-paper brush noise
     const bufferSize = Math.floor(this.ctx.sampleRate * 0.12);
@@ -187,7 +188,7 @@ export class SoundManager {
   }
 
   playJumpHop() {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.bgmEnabled) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -215,7 +216,7 @@ export class SoundManager {
   }
 
   playFoamSquirt() {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.bgmEnabled) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -233,7 +234,7 @@ export class SoundManager {
   }
 
   playBrushScrub() {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.bgmEnabled) return;
     const now = this.ctx.currentTime;
     if (this._lastScrubAt && now - this._lastScrubAt < 0.095) return;
     this._lastScrubAt = now;
@@ -273,7 +274,7 @@ export class SoundManager {
   }
 
   _playWoodTick(delaySec) {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.bgmEnabled) return;
     const now = this.ctx.currentTime + delaySec;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -291,7 +292,7 @@ export class SoundManager {
   }
 
   _playToneSequence(freqs, stepSec, waveType = 'sine', peakGain = 0.08) {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.bgmEnabled) return;
     const base = this.ctx.currentTime;
     freqs.forEach((freq, idx) => {
       const start = base + idx * stepSec;

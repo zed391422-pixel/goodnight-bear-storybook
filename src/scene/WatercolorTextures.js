@@ -51,7 +51,7 @@ export function createWoodPlankTexture({
     const grad = ctx.createLinearGradient(0, y0, size, y0 + plankH);
     grad.addColorStop(0, p % 2 === 0 ? highlightHex : baseHex);
     grad.addColorStop(0.5, baseHex);
-    grad.addColorStop(1, p % 2 === 0 ? baseHex : highlightHex);
+    grad.addColorStop(1, p % 2 === 0 ? highlightHex : baseHex);
     ctx.globalAlpha = 0.42;
     ctx.fillStyle = grad;
     ctx.fillRect(0, y0, size, plankH);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { BookCamera, smooth } from './BookCamera.js';
 import { STORY_META, CUTOUT_ASSETS } from '../data/storyData.js';
 import { PaperXiaoyu } from './PaperXiaoyu.js';
 import {
@@ -9,6 +9,7 @@ import {
   createSoapBubbleTexture
 } from './WatercolorTextures.js';
 import {
+  loadPaperArt,
   createCottonPaperBackTexture,
   createClothCoverTexture,
   createPageStackEdgeTexture,
@@ -63,10 +64,6 @@ function easeOutBackPaper(t) {
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
 }
 
-function easeOutCubic(t) {
-  return 1 - Math.pow(1 - t, 3);
-}
-
 /**
  * 晚安小熊 3D 立体折纸翻开绘本舞台（全 360° 环绕 + 真实 Gemini 2D 水彩折纸立牌 + 纸片小宇漫游）
  */
@@ -77,37 +74,25 @@ export class OrigamiPopUpBook {
 
     this.isPaused = false;
     this.isMoonlightMode = false;
-    this.isTransitioningToBook = false;
     this.brushingCompleted = false;
-    this.cameraMode = 'orbit'; // 'orbit' | 'follow'
     this.rafId = null;
     this.lastTime = 0;
     this.elapsed = 0;
-
-    // Origami book unfold animation state (0 = gently folded preview, 1 = fully unfolded open)
-    this.unfoldStarted = false;
+    this.bookState = 'closed';
     this.unfoldTime = 0;
-    this.unfoldDuration = 1.45;
-    this.popUpHinges = []; // { pivot, delay, duration, baseRotX }
-
-    // Input state (joystick + keyboard)
-    this.joystickInput = { x: 0, y: 0 };
+    this.unfoldDuration = 2.32;
+    this.captureAt = null;
+    this.popUpHinges = [];
+    this.destination = null;
     this.keyInput = { x: 0, y: 0 };
 
     // Theme blend (0 = warm reading desk lamp, 1 = starry moonlit night)
     this.themeBlend = 0;
     this.themeTarget = 0;
 
-    // Camera animation state
-    this.cameraAnim = null;
-    this.savedCameraPos = new THREE.Vector3();
-    this.savedTarget = new THREE.Vector3();
-
     // Interactive registries
     this.clickableMeshes = [];
     this.walkablePageMeshes = [];
-    this.stationList = [];
-    this.nearestStationId = null;
 
     // Animated props & particles
     this.candyMonsterStandees = [];
@@ -122,17 +107,19 @@ export class OrigamiPopUpBook {
     this._camRight = new THREE.Vector3();
     this._up = new THREE.Vector3(0, 1, 0);
     this._tmpVec = new THREE.Vector3();
-    this._pointerDown = { x: 0, y: 0, active: false, moved: 0 };
+    this.gesture = null;
 
     this._initRenderer();
     this._initSceneAndLights();
-    this._initControls();
+    this.rig = new BookCamera(this.camera);
     this._initSharedMaterials();
     this._buildReadingDeskAndBook();
+    this.artLoads = [];
     this._buildPopUpScenery();
     this._buildPaperXiaoyu();
+    this.artReady = Promise.all([...this.artLoads, this.xiaoyu.artReady]);
     this._buildAmbientParticles();
-    this._applyUnfoldPose(0.06); // Gently folded before user clicks enter!
+    this._applyUnfoldPose(0);
     this._bindEvents();
     this.resize();
     this.start();
@@ -148,7 +135,7 @@ export class OrigamiPopUpBook {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = .96;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   }
@@ -157,10 +144,6 @@ export class OrigamiPopUpBook {
     this.scene = new THREE.Scene();
 
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 70);
-    this.defaultCamPos = new THREE.Vector3(0.25, 4.75, 7.6);
-    this.defaultTarget = new THREE.Vector3(0, 0.92, -0.08);
-    this.camera.position.copy(this.defaultCamPos);
-
     // Warm storybook hemisphere light
     this.hemiLight = new THREE.HemisphereLight(0xfff7e6, 0xd9b892, 1.48);
     this.scene.add(this.hemiLight);
@@ -202,24 +185,6 @@ export class OrigamiPopUpBook {
     this.scene.add(this.moonLight);
   }
 
-  _initControls() {
-    this.controls = new OrbitControls(this.camera, this.canvas);
-    this.controls.target.copy(this.defaultTarget);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.08;
-    this.controls.enablePan = false;
-    this.controls.rotateSpeed = 0.78;
-    this.controls.zoomSpeed = 0.85;
-    this.controls.minDistance = 4.2;
-    this.controls.maxDistance = 14.5;
-    // Full 360° horizontal orbit + safe polar clamp so camera never clips below the honey-wood desk!
-    this.controls.minAzimuthAngle = -Infinity;
-    this.controls.maxAzimuthAngle = Infinity;
-    this.controls.minPolarAngle = 0.22;
-    this.controls.maxPolarAngle = 1.32;
-    this.controls.update();
-  }
-
   _initSharedMaterials() {
     this.cottonBackTex = createCottonPaperBackTexture();
     this.cottonBackMat = new THREE.MeshStandardMaterial({
@@ -255,12 +220,10 @@ export class OrigamiPopUpBook {
   _buildReadingDeskAndBook() {
     // 1. Warm honey-oak reading desk tabletop beneath the open pop-up book
     const deskTex = createWoodPlankTexture({
-      baseHex: '#D8A670',
-      grainHex: '#B67D46',
-      highlightHex: '#EBC293',
-      planks: 7,
-      repeatX: 2.2,
-      repeatY: 1.8
+      baseHex: '#C89D78',
+      grainHex: '#A67F5E',
+      highlightHex: '#D5AD87',
+      planks: 8
     });
     const deskGeo = new THREE.CylinderGeometry(8.8, 9.0, 0.36, 48);
     const deskMat = new THREE.MeshStandardMaterial({
@@ -268,6 +231,8 @@ export class OrigamiPopUpBook {
       roughness: 0.88,
       metalness: 0.02
     });
+    deskTex.center.set(.5, .5);
+    deskTex.rotation = Math.PI / 2;
     this.deskMesh = new THREE.Mesh(deskGeo, deskMat);
     this.deskMesh.position.set(0, -0.22, 0.15);
     this.deskMesh.receiveShadow = true;
@@ -296,6 +261,7 @@ export class OrigamiPopUpBook {
     bookDropShadow.rotation.x = -Math.PI / 2;
     bookDropShadow.position.set(0, -0.032, 0.06);
     this.scene.add(bookDropShadow);
+    this.bookShadow = bookDropShadow;
 
     // 2. Open Hardcover Pop-Up Book Root
     this.bookRoot = new THREE.Group();
@@ -399,6 +365,29 @@ export class OrigamiPopUpBook {
 
     buildBookHalf(this.leftBookHalf, -1);
     buildBookHalf(this.rightBookHalf, 1);
+    const jacket = new THREE.Mesh(
+      new THREE.PlaneGeometry(BOOK_HALF_W + .22, BOOK_DEPTH + .32),
+      new THREE.MeshStandardMaterial({ map: createClothCoverTexture(true), roughness: .74 })
+    );
+    jacket.rotation.set(Math.PI / 2, 0, Math.PI);
+    jacket.position.set(-(BOOK_HALF_W + .22) / 2, -.030, 0);
+    this.leftBookHalf.add(jacket);
+    const star = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const angle = Math.PI / 2 + i * Math.PI / 5;
+      const radius = (i % 2 ? 23 : 49) / 512;
+      const x = Math.cos(angle) * radius * (BOOK_HALF_W + .22);
+      const y = Math.sin(angle) * radius * (BOOK_DEPTH + .32);
+      if (i === 0) star.moveTo(x, y);
+      else star.lineTo(x, y);
+    }
+    star.closePath();
+    const badge = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(star, { depth: .009, bevelThickness: .004, bevelSize: .004, bevelSegments: 1 }),
+      new THREE.MeshStandardMaterial({ color: 0xffcf6d, metalness: .36, roughness: .44 })
+    );
+    badge.position.set((264/512-.5)*(BOOK_HALF_W+.22), (.5-208/512)*(BOOK_DEPTH+.32), .001);
+    jacket.add(badge);
   }
 
   /**
@@ -534,10 +523,7 @@ export class OrigamiPopUpBook {
   }
 
   _loadImageTexture(url, onReady) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => onReady(img);
-    img.src = url;
+    this.artLoads.push(loadPaperArt(url).then(onReady));
   }
 
   _buildPopUpScenery() {
@@ -552,6 +538,7 @@ export class OrigamiPopUpBook {
       x: -1.66,
       z: -1.56,
       rotY: 0.16,
+      stationId: 'bedroom',
       delay: 0.12,
       addVStrut: true
     });
@@ -572,6 +559,7 @@ export class OrigamiPopUpBook {
       z: -1.56,
       rotY: -0.16,
       delay: 0.18,
+      stationId: 'brushing_game',
       addVStrut: true
     });
     this._loadImageTexture(STORY_META.bathroomImageUrl, (img) => {
@@ -678,11 +666,11 @@ export class OrigamiPopUpBook {
     const castleBackTex = createBackSilhouetteTexture(this.toothCastleNormalTex.image);
 
     this.toothCastleCard = this._createOrigamiCard({
-      width: 1.72,
-      height: 1.32,
+      width: 1.98,
+      height: 1.55,
       x: 1.34,
       z: -0.32,
-      rotY: -0.14,
+      rotY: 0.10,
       frontTexture: this.toothCastleNormalTex,
       backTexture: castleBackTex,
       isDieCut: true,
@@ -750,7 +738,7 @@ export class OrigamiPopUpBook {
       x: 2.22,
       z: 1.28,
       rotY: -0.38,
-      delay: 0.44,
+      delay: 0.32,
       addVStrut: true,
       stationId: 'storybook'
     });
@@ -824,7 +812,7 @@ export class OrigamiPopUpBook {
       x: -1.24,
       z: 1.32,
       rotY: 0.28,
-      delay: 0.42,
+      delay: 0.31,
       addVStrut: true,
       stationId: 'bookshelf'
     });
@@ -840,13 +828,10 @@ export class OrigamiPopUpBook {
       this.bookshelfCard.backMat.needsUpdate = true;
     });
 
-    // Register proximity stations for Paper-Xiaoyu
-    this.stationList = [
-      { id: 'brushing_game', pos: new THREE.Vector3(1.34, 0.32, 0.16), radius: 1.38 },
-      { id: 'storybook', pos: new THREE.Vector3(2.22, 0.32, 1.28), radius: 1.25 },
-      { id: 'nightlight', pos: new THREE.Vector3(-2.26, 0.32, -0.08), radius: 1.32 },
-      { id: 'bookshelf', pos: new THREE.Vector3(-1.24, 0.32, 1.32), radius: 1.22 }
-    ];
+    this.approaches = {
+      bedroom: [-1.62, -.88], nightlight: [-2.22, .62], bookshelf: [-1.04, .72],
+      brushing_game: [1.24, 1.03], storybook: [2.18, .62]
+    };
   }
 
   _buildPaperXiaoyu() {
@@ -880,7 +865,7 @@ export class OrigamiPopUpBook {
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     this.stardustMat = new THREE.PointsMaterial({
       map: this.stardustTex,
-      size: 0.24,
+      size: 0.12,
       transparent: true,
       opacity: 0.62,
       depthWrite: false,
@@ -940,119 +925,112 @@ export class OrigamiPopUpBook {
   /**
    * 展开立体折纸绘本：精装封底缓慢平铺，所有折纸建筑、角色、云朵错落弹簧式立起！
    */
-  unfoldBook(immediate = false) {
-    this.unfoldStarted = true;
-    if (immediate) {
-      this.unfoldTime = this.unfoldDuration + 0.5;
-      this._applyUnfoldPose(1);
-    } else {
-      this.unfoldTime = 0;
-    }
+  unfoldBook() {
+    this.destination = null;
+    this.xiaoyu.teleportTo(-.35, .72);
+    this.xiaoyu.jumpTimer = 0;
+    this.keyInput.x = this.keyInput.y = 0;
+    this.rig.select('full');
+    this.rig.goalYaw = this.rig.heroYaw;
+    this.bookState = 'opening';
+    this.unfoldTime = 0;
+    this.gesture = null;
+    for (const p of this.floatingParticles) p.age = p.maxAge;
+    for (const r of this.tapRipples) r.age = r.maxAge;
+    this._applyUnfoldPose(0);
+    this.rig.frame(0, 0);
+    this.canvas.dataset.bookState = 'opening';
+    this.lastTime = performance.now();
   }
 
-  _applyUnfoldPose(globalT) {
-    // Hardcover boards smoothly open from gentle V-angle (0.34 rad) down to flat resting open (0 rad)
-    const coverEase = easeOutCubic(Math.min(1, globalT * 1.45));
-    const coverTilt = (1 - coverEase) * 0.32;
-    this.leftBookHalf.rotation.z = -coverTilt;
-    this.rightBookHalf.rotation.z = coverTilt;
-
-    // Staggered springy unfold of each origami pop-up hinge!
+  _applyUnfoldPose(seconds) {
+    const cover = smooth(Math.pow(Math.min(1, seconds / 1.05), 2.35));
+    const angle = -(1 - cover) * Math.PI;
+    this.leftBookHalf.rotation.z = angle;
+    this.leftBookHalf.position.set(.29 * Math.sin(angle), .29 * (1 - Math.cos(angle)), 0);
+    this.bookShadow.scale.x = .55 + .45 * cover;
+    this.bookShadow.position.x = 1.65 * (1 - cover);
     for (const item of this.popUpHinges) {
-      const localT =
-        globalT >= 1
-          ? 1
-          : Math.max(0, Math.min(1, (this.unfoldTime - item.delay) / item.duration));
-      const eased = localT >= 1 ? 1 : easeOutBackPaper(localT);
-      // Folded ~8° up from page (-Math.PI*0.45) -> completely upright (0)
-      item.pivot.rotation.x = -(1 - eased) * Math.PI * 0.45;
+      const t = THREE.MathUtils.clamp((seconds - .65 - (item.delay - .12) * 1.7) / .65, 0, 1);
+      item.pivot.parent.visible = t > 0;
+      item.pivot.rotation.x = (1 - easeOutBackPaper(t)) * Math.PI / 2;
     }
-
-    // Paper-Xiaoyu unfolds upright along with the book!
-    const xLocal = globalT >= 1 ? 1 : Math.max(0, Math.min(1, (this.unfoldTime - 0.35) / 0.72));
-    this.xiaoyu.setUnfoldFactor(xLocal >= 1 ? 1 : easeOutBackPaper(xLocal));
+    const t = THREE.MathUtils.clamp((seconds - 1.48) / .48, 0, 1);
+    this.xiaoyu.group.visible = t > 0;
+    this.xiaoyu.setUnfoldFactor(easeOutBackPaper(t));
+    this.stardustPoints.visible = seconds > .75;
+    this.canvas.dataset.openingProgress = (seconds / this.unfoldDuration).toFixed(3);
   }
 
   _bindEvents() {
-    this._onResize = () => this.resize();
-    window.addEventListener('resize', this._onResize);
-
-    this.canvas.addEventListener('pointerdown', (e) => {
-      if (this.isPaused || this.isTransitioningToBook) return;
-      this._pointerDown = { x: e.clientX, y: e.clientY, active: true, moved: 0 };
+    window.addEventListener('resize', () => this.resize());
+    this.canvas.addEventListener('pointerdown', e => {
+      if (this.bookState !== 'open' || this.isPaused || !e.isPrimary || e.button !== 0) return;
+      this.gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, lastX: e.clientX, axis: null };
+      this.canvas.setPointerCapture(e.pointerId);
     });
-
-    this.canvas.addEventListener('pointermove', (e) => {
-      if (!this._pointerDown.active) return;
-      const d = Math.hypot(e.clientX - this._pointerDown.x, e.clientY - this._pointerDown.y);
-      if (d > this._pointerDown.moved) this._pointerDown.moved = d;
+    this.canvas.addEventListener('pointermove', e => {
+      const g = this.gesture;
+      if (!g || g.id !== e.pointerId) return;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y;
+      g.moved = Math.max(g.moved, Math.hypot(dx, dy));
+      if (!g.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 12) {
+        g.axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+      }
+      if (g.axis === 'x') this.rig.goalYaw -= (e.clientX - g.lastX) * .0024;
+      g.lastX = e.clientX;
     });
-
-    this.canvas.addEventListener('pointerup', (e) => {
-      if (!this._pointerDown.active) return;
-      const moved = this._pointerDown.moved;
-      this._pointerDown.active = false;
-      if (moved > 10 || this.isPaused || this.isTransitioningToBook) return;
-      this._handleTap(e.clientX, e.clientY);
+    this.canvas.addEventListener('pointerup', e => {
+      const g = this.gesture;
+      if (!g || g.id !== e.pointerId) return;
+      this.gesture = null;
+      if (Math.max(g.moved, Math.hypot(e.clientX-g.x, e.clientY-g.y)) < 10) this._handleTap(e.clientX, e.clientY);
+    });
+    this.canvas.addEventListener('lostpointercapture', e => {
+      if (this.gesture?.id === e.pointerId) this.gesture = null;
     });
   }
 
   _handleTap(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
-    this._ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    this._ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    this._ndc.set((clientX - rect.left) / rect.width * 2 - 1, 1 - (clientY - rect.top) / rect.height * 2);
     this._raycaster.setFromCamera(this._ndc, this.camera);
-
-    // 1. Check direct tap on any interactive pop-up standee
-    const stationHits = this._raycaster.intersectObjects(this.clickableMeshes, false);
-    if (stationHits.length > 0) {
-      const sid = stationHits[0].object.userData.stationId;
-      if (sid && this.callbacks.onStationTrigger) {
-        this._spawnBurstParticles(stationHits[0].point, {
-          count: 10,
-          type: sid === 'brushing_game' ? 'bubble' : 'star'
-        });
-        this.callbacks.onStationTrigger(sid);
-        return;
-      }
-    }
-
-    // 2. Otherwise check tap-to-walk on the open curved watercolor book pages!
-    const pageHits = this._raycaster.intersectObjects(this.walkablePageMeshes, false);
-    if (pageHits.length > 0) {
-      const pt = pageHits[0].point;
-      this.xiaoyu.setTarget(pt.x, pt.z);
-      this._spawnTapRipple(pt.x, pt.z);
+    const hits = this._raycaster.intersectObjects([...this.clickableMeshes, ...this.walkablePageMeshes]);
+    for (const hit of hits) {
+      const id = hit.object.userData.stationId;
+      if (id && !this._opaqueAt(hit)) continue;
+      const [x, z] = id ? this.approaches[id] : [hit.point.x, hit.point.z];
+      this.xiaoyu.setTarget(x, z);
+      this.destination = id || null;
+      this._spawnTapRipple(x, z);
+      break;
     }
   }
 
+  _opaqueAt(hit) {
+    const img = hit.object.material.map?.image;
+    if (!img || !hit.uv) return true;
+    // Cache a tiny alpha mask so transparent cutout corners remain tappable ground.
+    if (!hit.object.userData.hitMask) {
+      const mask = document.createElement('canvas');
+      mask.width = mask.height = 64;
+      const ctx = mask.getContext('2d');
+      ctx.drawImage(img, 0, 0, 64, 64);
+      hit.object.userData.hitMask = ctx.getImageData(0, 0, 64, 64).data;
+    }
+    const x = Math.min(63, Math.floor(hit.uv.x * 64));
+    const y = Math.min(63, Math.floor((1-hit.uv.y) * 64));
+    return hit.object.userData.hitMask[(y * 64 + x) * 4 + 3] > 50;
+  }
+
   resize() {
-    const width = window.innerWidth || 390;
-    const height = window.innerHeight || 844;
-    const aspect = width / Math.max(1, height);
-    const isPortrait = aspect < 0.85;
-
-    this.camera.fov = isPortrait ? 41 : 36;
-    this.camera.aspect = aspect;
-    this.camera.updateProjectionMatrix();
+    const width = this.canvas.clientWidth, height = this.canvas.clientHeight;
+    const top = document.getElementById('room-hud').getBoundingClientRect().bottom + 10;
+    const bottom = height - document.getElementById('room-controls').getBoundingClientRect().top + 10;
+    this.rig.resize(width, height, top, bottom);
     this.renderer.setSize(width, height, false);
-
-    // Adapt default framing so the ENTIRE open pop-up book + all 3 Candy Monsters fit inside portrait mobile AND desktop!
-    if (isPortrait) {
-      this.defaultCamPos.set(0.12, 7.2, 12.8);
-      this.defaultTarget.set(0, 0.82, -0.04);
-      this.controls.maxDistance = 17.5;
-    } else {
-      this.defaultCamPos.set(0.28, 4.75, 7.85);
-      this.defaultTarget.set(0, 0.92, -0.08);
-      this.controls.maxDistance = 14.5;
-    }
-
-    if (!this.unfoldStarted && !this.cameraAnim) {
-      this.camera.position.copy(this.defaultCamPos);
-      this.controls.target.copy(this.defaultTarget);
-      this.controls.update();
-    }
+    this.rig.frame(0, this.bookState === 'open' ? null : this.unfoldTime);
+    this.canvas.dataset.bookState = this.bookState;
   }
 
   start() {
@@ -1063,8 +1041,9 @@ export class OrigamiPopUpBook {
       if (this.isPaused) return;
       this.rafId = requestAnimationFrame(tick);
       const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+      const elapsed = Math.max(0, (now - this.lastTime) / 1000);
       this.lastTime = now;
-      this._update(dt);
+      this._update(dt, elapsed);
       this.renderer.render(this.scene, this.camera);
     };
     this.rafId = requestAnimationFrame(tick);
@@ -1072,6 +1051,9 @@ export class OrigamiPopUpBook {
 
   pause() {
     this.isPaused = true;
+    this.destination = null;
+    this.xiaoyu.clearTarget();
+    this.keyInput.x = this.keyInput.y = 0;
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -1083,24 +1065,9 @@ export class OrigamiPopUpBook {
     this.start();
   }
 
-  setJoystickInput(x, y) {
-    this.joystickInput.x = x;
-    this.joystickInput.y = y;
-  }
-
   setKeyInput(x, y) {
     this.keyInput.x = x;
     this.keyInput.y = y;
-  }
-
-  setCameraMode(mode) {
-    this.cameraMode = mode === 'follow' ? 'follow' : 'orbit';
-    return this.cameraMode;
-  }
-
-  resetCamera() {
-    this.cameraMode = 'orbit';
-    this._animateCameraTo(this.defaultCamPos, this.defaultTarget, 0.65);
   }
 
   setCapeUnlocked(unlocked) {
@@ -1141,73 +1108,16 @@ export class OrigamiPopUpBook {
     return this.isMoonlightMode;
   }
 
-  focusStorybookAndEnter(onArrived) {
-    this.isTransitioningToBook = true;
-    this.savedCameraPos.copy(this.camera.position);
-    this.savedTarget.copy(this.controls.target);
-
-    const endTarget = new THREE.Vector3(2.22, 0.86, 1.28);
-    const endPos = new THREE.Vector3(2.95, 1.48, 2.85);
-    this._animateCameraTo(endPos, endTarget, 0.62, () => {
-      if (onArrived) onArrived();
-    });
-  }
-
-  returnFromStorybook() {
-    this.isTransitioningToBook = false;
-    this.resume();
-    this._animateCameraTo(this.savedCameraPos, this.savedTarget, 0.55);
-  }
-
-  _animateCameraTo(targetPos, targetLook, durationSec = 0.6, onDone = null) {
-    this.cameraAnim = {
-      startPos: this.camera.position.clone(),
-      endPos: targetPos.clone(),
-      startTarget: this.controls.target.clone(),
-      endTarget: targetLook.clone(),
-      elapsed: 0,
-      duration: durationSec,
-      onDone
-    };
-  }
-
-  getNearestStation() {
-    return this.nearestStationId;
-  }
-
-  orbitBy(dAzimuth = 0, dPolar = 0) {
-    // Cancel any ongoing camera reset animation so programmatic or user orbit takes immediate effect
-    this.cameraAnim = null;
-    const offset = this.camera.position.clone().sub(this.controls.target);
-    const spherical = new THREE.Spherical().setFromVector3(offset);
-    spherical.theta += dAzimuth;
-    spherical.phi = Math.max(
-      this.controls.minPolarAngle,
-      Math.min(this.controls.maxPolarAngle, spherical.phi + dPolar)
-    );
-    offset.setFromSpherical(spherical);
-    this.camera.position.copy(this.controls.target).add(offset);
-    this.camera.lookAt(this.controls.target);
-    this.controls.update();
-  }
-
-  walkTo(x, z, immediate = false) {
-    if (immediate) {
-      this.xiaoyu.teleportTo(x, z);
-    } else {
-      this.xiaoyu.setTarget(x, z);
-    }
-  }
-
   getDebugState() {
-    const offset = this.camera.position.clone().sub(this.controls.target);
-    const sph = new THREE.Spherical().setFromVector3(offset);
     return {
       isPaused: this.isPaused,
-      unfoldDone: this.unfoldStarted && this.unfoldTime >= this.unfoldDuration,
-      cameraAzimuth: Number(sph.theta.toFixed(3)),
-      cameraPolar: Number(sph.phi.toFixed(3)),
-      cameraDistance: Number(sph.radius.toFixed(3)),
+      bookState: this.bookState, openingProgress: this.unfoldTime / this.unfoldDuration,
+      coverDegrees: 180 + THREE.MathUtils.radToDeg(this.leftBookHalf.rotation.z),
+      visibleHinges: this.popUpHinges.filter(h => h.pivot.parent.visible).length,
+      cameraPreset: this.rig.preset, cameraAzimuth: this.rig.pose.yaw,
+      cameraPolar: this.rig.pose.polar, cameraDistance: this.rig.distance,
+      bounds: this.rig.bounds(), walking: Boolean(this.xiaoyu.targetPos),
+      destination: this.destination, ripples: this.tapRipples.length, jumping: this.xiaoyu.jumpTimer > 0,
       xiaoyuPos: {
         x: Number(this.xiaoyu.position.x.toFixed(2)),
         y: Number(this.xiaoyu.position.y.toFixed(2)),
@@ -1218,14 +1128,25 @@ export class OrigamiPopUpBook {
     };
   }
 
-  _update(dt) {
+  _update(dt, elapsed) {
+    if (this.bookState === 'opening' && this.captureAt !== null && this.unfoldTime >= this.captureAt) return;
     this.elapsed += dt;
-
-    // 1. Origami book unfold animation
-    if (this.unfoldStarted && this.unfoldTime < this.unfoldDuration + 0.15) {
-      this.unfoldTime += dt;
-      this._applyUnfoldPose(Math.min(1, this.unfoldTime / this.unfoldDuration));
+    if (this.bookState === 'opening') {
+      const previous = this.unfoldTime;
+      this.unfoldTime = Math.min(previous + elapsed, this.captureAt ?? this.unfoldDuration, this.unfoldDuration);
+      this._applyUnfoldPose(this.unfoldTime);
+      for (const beat of [.81, 1.08, 1.37]) {
+        if (previous < beat && this.unfoldTime >= beat) {
+          this._spawnBurstParticles(new THREE.Vector3(0, .48, (beat - 1) * 4), { count: 8 });
+        }
+      }
+      if (previous < 1.86 && this.unfoldTime >= 1.86) this.xiaoyu.triggerJumpWave();
+      if (this.unfoldTime >= this.unfoldDuration) {
+        this.bookState = this.canvas.dataset.bookState = 'open';
+        this.callbacks.onOpened();
+      }
     }
+    this.rig.frame(elapsed, this.bookState === 'open' ? null : this.unfoldTime);
 
     // 2. Smooth theme lighting transition (Warm Desk Lamp <-> Starry Moonlight)
     this.themeBlend += (this.themeTarget - this.themeBlend) * Math.min(1, dt * 3.2);
@@ -1250,8 +1171,8 @@ export class OrigamiPopUpBook {
     }
 
     // 3. Camera-relative manual velocity for Paper-Xiaoyu
-    const inX = Math.max(-1, Math.min(1, this.joystickInput.x + this.keyInput.x));
-    const inY = Math.max(-1, Math.min(1, this.joystickInput.y + this.keyInput.y));
+    const inX = Math.max(-1, Math.min(1, this.keyInput.x));
+    const inY = Math.max(-1, Math.min(1, this.keyInput.y));
     let manualVel = null;
     if (Math.hypot(inX, inY) > 0.05) {
       this.camera.getWorldDirection(this._camDir);
@@ -1266,7 +1187,13 @@ export class OrigamiPopUpBook {
       if (this._tmpVec.length() > 1) this._tmpVec.normalize();
       manualVel = this._tmpVec;
     }
+    if (manualVel) this.destination = null;
     this.xiaoyu.update(dt, manualVel);
+    if (this.destination && !this.xiaoyu.targetPos && !manualVel) {
+      const id = this.destination;
+      this.destination = null;
+      this.callbacks.onStationTrigger(id);
+    }
 
     // 4. Playful Candy Monster paper-tab wobble (gentler & joyful once brushing mini-game is won!)
     for (const m of this.candyMonsterStandees) {
@@ -1295,7 +1222,7 @@ export class OrigamiPopUpBook {
       posAttr.setXYZ(i, x, y, z);
     }
     posAttr.needsUpdate = true;
-    this.stardustMat.opacity = 0.46 + tb * 0.44;
+    this.stardustMat.opacity = 0.33 + tb * 0.38;
 
     // 7. Tap-to-walk golden star ripples
     for (let i = this.tapRipples.length - 1; i >= 0; i--) {
@@ -1309,7 +1236,7 @@ export class OrigamiPopUpBook {
         this.tapRipples.splice(i, 1);
       } else {
         const s = 1 + t * 2.4;
-        r.mesh.scale.set(s, s, 1);
+        r.mesh.scale.set(s, 1, s);
         r.mesh.material.opacity = (1 - t) * 0.85;
       }
     }
@@ -1330,49 +1257,5 @@ export class OrigamiPopUpBook {
       }
     }
 
-    // 9. Proximity detection for floating interactive prompt button
-    let closest = null;
-    let closestDist = Infinity;
-    for (const st of this.stationList) {
-      const dist = Math.hypot(
-        this.xiaoyu.position.x - st.pos.x,
-        this.xiaoyu.position.z - st.pos.z
-      );
-      if (dist < st.radius && dist < closestDist) {
-        closestDist = dist;
-        closest = st.id;
-      }
-    }
-    if (closest !== this.nearestStationId) {
-      this.nearestStationId = closest;
-      if (this.callbacks.onProximityChange) {
-        this.callbacks.onProximityChange(closest);
-      }
-    }
-
-    // 10. Camera animation OR follow mode OR free 360° OrbitControls
-    if (this.cameraAnim) {
-      this.cameraAnim.elapsed += dt;
-      const t = Math.min(1, this.cameraAnim.elapsed / this.cameraAnim.duration);
-      const e = easeOutCubic(t);
-      this.camera.position.lerpVectors(this.cameraAnim.startPos, this.cameraAnim.endPos, e);
-      this.controls.target.lerpVectors(this.cameraAnim.startTarget, this.cameraAnim.endTarget, e);
-      this.controls.update();
-      if (t >= 1) {
-        const cb = this.cameraAnim.onDone;
-        this.cameraAnim = null;
-        if (cb) cb();
-      }
-    } else {
-      if (this.cameraMode === 'follow' && !this.isTransitioningToBook) {
-        const desiredTarget = this._tmpVec.set(
-          this.xiaoyu.position.x * 0.65,
-          0.85,
-          this.xiaoyu.position.z * 0.55
-        );
-        this.controls.target.lerp(desiredTarget, Math.min(1, dt * 4.2));
-      }
-      this.controls.update();
-    }
   }
 }

@@ -22,182 +22,38 @@
       <!-- 3D 可 360° 旋转的立体折纸绘本画布 -->
       <canvas id="room-canvas" class="room-canvas" aria-label="小宇的折纸立体书"></canvas>
 
-      <!-- 顶部简洁童书风 HUD -->
-      <header id="room-hud" class="room-hud is-hidden">
-        <div class="hud-left">
-          <div class="brand-pill">
-            <img
-              src="./assets/images/brand_avatar.png"
-              alt="晚安小熊徽章"
-              class="brand-avatar"
-            />
-            <div class="brand-text">
-              <span class="brand-room">小宇的折纸立体书</span>
-              <span class="brand-sub" id="mode-indicator">温暖台灯阅读模式</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="hud-right">
-          <button
-            type="button"
-            id="medal-pill"
-            class="medal-pill"
-            aria-label="探索星进度"
-            title="点亮全部 3 颗探索星，或通关刷牙小游戏，解锁小宇超人披风"
-          >
-            <span class="medal-stars" id="medal-stars" aria-hidden="true">
-              <span class="star-slot" data-medal="nightlight">★</span>
-              <span class="star-slot" data-medal="brushing_game">★</span>
-              <span class="star-slot" data-medal="storybook">★</span>
-            </span>
-            <span class="medal-count" id="medal-count">0/3 探索星</span>
-          </button>
-
-          <button
-            type="button"
-            id="cam-mode-toggle"
-            class="icon-pill"
-            aria-label="切换视角模式"
-            title="在自由环看与跟随小宇之间切换"
-          >
-            <span class="hud-pill-emoji" aria-hidden="true">🎥</span>
-            <span class="hud-pill-label" id="cam-mode-label">自由环看</span>
-          </button>
-
-          <button
-            type="button"
-            id="reset-cam-btn"
-            class="icon-pill icon-pill--square"
-            aria-label="回正立体书视角"
-            title="回正视角"
-          >
-            <span aria-hidden="true">↺</span>
-          </button>
-
-          <button
-            type="button"
-            id="bgm-toggle"
-            class="icon-pill is-playing"
-            aria-label="开关晚安摇篮曲"
-            aria-pressed="true"
-            title="晚安摇篮曲开关"
-          >
-            <span class="bgm-icon" aria-hidden="true">♪</span>
-            <span class="bgm-label">晚安曲</span>
-          </button>
+      <header id="room-hud" class="room-hud chrome" inert>
+        <div class="book-brand"><img src="./assets/images/brand_avatar.png" alt="" />小宇立体书</div>
+        <div class="header-actions">
+          <span class="star-count" id="medal-count" aria-label="探索星 0/3">0/3 ★</span>
+          <button id="theme-toggle" aria-label="切换到月光" title="日夜切换">🌙</button>
+          <button id="replay-btn" aria-label="重播翻书" title="重播翻书">↻</button>
+          <button id="bgm-toggle" aria-label="音效开关" aria-pressed="true" title="音效开关">🔊</button>
         </div>
       </header>
-
-      <!-- 柔和顶部提示气泡 -->
-      <div id="toast-dock" class="toast-dock is-hidden">
-        <div id="story-toast" class="story-toast" role="status" aria-live="polite">
-          <img
-            src="./assets/images/brand_avatar.png"
-            alt=""
-            class="toast-avatar"
-            aria-hidden="true"
-          />
-          <p id="story-toast-text" class="toast-text">
-            拖动屏幕 360° 欣赏折纸立体书，轻点书页或拖动摇杆带纸片小宇漫步，找三只糖果小怪兽玩刷牙小游戏！
-          </p>
-        </div>
+      <div id="story-toast" class="story-toast" role="status" aria-live="polite"></div>
+      <div id="room-controls" class="room-controls chrome" inert>
+        <nav class="view-strip" aria-label="观赏机位">
+          <button data-turn="-1" aria-label="向左转动 32 度">‹</button>
+          <button data-preset="full" aria-pressed="true">全景</button>
+          <button data-preset="bedroom" aria-pressed="false">卧室</button>
+          <button data-preset="castle" aria-pressed="false">城堡</button>
+          <button data-preset="overhead" aria-pressed="false">俯视</button>
+          <button data-turn="1" aria-label="向右转动 32 度">›</button>
+        </nav>
+        <nav class="story-dock" aria-label="故事活动">
+          <button data-action="open-brushing"><span aria-hidden="true">🪥</span> 刷牙打怪</button>
+          <button data-action="open-video"><span aria-hidden="true">▶</span> 看动画</button>
+          <button data-action="open-book"><span aria-hidden="true">📖</span> 翻绘本</button>
+        </nav>
       </div>
-
-      <!-- 靠近折纸互动立牌时浮现的暖金色互动按钮 -->
-      <div id="proximity-bar" class="proximity-bar is-hidden">
-        <button type="button" id="proximity-btn" class="proximity-btn">
-          <span id="proximity-btn-text">🫧 玩刷牙超人打怪小游戏</span>
-        </button>
-      </div>
-
-      <!-- 底部左右操控区：左下虚拟摇杆 + 右下刷牙小游戏主按钮与看动画/翻绘本入口 -->
-      <div id="room-controls" class="room-controls is-hidden">
-        <div class="joystick-wrap">
-          <div
-            id="virtual-joystick"
-            class="virtual-joystick"
-            role="application"
-            aria-label="拖动控制纸片小宇在书页上走动"
-          >
-            <div class="joystick-cross" aria-hidden="true"></div>
-            <div id="joystick-knob" class="joystick-knob" aria-hidden="true"></div>
-          </div>
-          <span class="joystick-hint">拖动走动</span>
+      <section id="welcome-curtain" class="welcome-curtain" aria-label="欢迎进入小宇立体书">
+        <div class="welcome-heading">
+          <div class="author-mark"><img src="./assets/images/brand_avatar.png" alt="" />晚安小熊绘本</div>
+          <h1>刷牙超人小宇</h1>
+          <p>三只糖果怪兽，藏进了牙齿城堡。</p>
         </div>
-
-        <div class="action-cluster">
-          <button
-            type="button"
-            class="brushing-cta-btn"
-            data-action="open-brushing"
-            aria-label="打开刷牙超人打怪小游戏"
-          >
-            <span aria-hidden="true">🪥</span>
-            <span>玩刷牙小游戏</span>
-          </button>
-
-          <nav class="quick-shortcuts" aria-label="故事快捷入口">
-            <button
-              type="button"
-              id="jump-action-btn"
-              class="dock-btn dock-btn--hop"
-              aria-label="让小宇开心跳一跳"
-              title="跳一跳"
-            >
-              <span class="dock-icon">✨</span>
-              <span>跳</span>
-            </button>
-            <button type="button" class="dock-btn dock-btn--primary" data-action="open-video">
-              <span class="dock-icon">▶</span>
-              <span>看动画</span>
-            </button>
-            <button type="button" class="dock-btn" data-action="open-book">
-              <span class="dock-icon">📖</span>
-              <span>翻绘本</span>
-            </button>
-          </nav>
-        </div>
-      </div>
-
-      <!-- 镜头推入发光绘本立牌时的暖金星光柔焦叠化层 -->
-      <div id="golden-bloom" class="golden-bloom" aria-hidden="true">
-        <div class="golden-bloom-core"></div>
-        <div class="golden-bloom-label">正翻开《刷牙超人小宇》魔法画卷……</div>
-      </div>
-
-      <!-- 1. 入场欢迎幕布（首次点击解锁音频并展开折纸立体书） -->
-      <section id="welcome-curtain" class="welcome-curtain" aria-label="欢迎进入晚安小熊魔法立体书屋">
-        <div class="welcome-card">
-          <div class="welcome-badge-wrap">
-            <div class="welcome-halo"></div>
-            <img
-              src="./assets/images/brand_avatar.png"
-              alt="小画家晚安小熊"
-              class="welcome-avatar"
-            />
-          </div>
-
-          <p class="welcome-kicker">晚安小熊定制绘本 · 手绘立体折纸书屋</p>
-          <h1 class="welcome-title">晚安小熊的魔法立体书屋</h1>
-          <p class="welcome-desc">
-            翻开温暖书桌上的手绘立体折纸绘本，带纸片小主角 <strong>小宇</strong> 在书页间蹦跳散步，亲手玩
-            <strong>刷牙超人小游戏</strong> 赶跑三只糖果小怪兽、解锁天蓝色超人披风，再看有声动画与水彩绘本！
-          </p>
-
-          <div class="welcome-tags" aria-hidden="true">
-            <span>✦ 360° 立体折纸书屋</span>
-            <span>✦ 刷牙超人打怪游戏</span>
-            <span>✦ 有声动画与翻页绘本</span>
-          </div>
-
-          <button type="button" id="enter-room-btn" class="enter-btn">
-            <span class="enter-btn-sparkle">✦</span>
-            <span>翻开魔法立体绘本</span>
-          </button>
-
-          <p class="welcome-hint">点击展开立体折纸书，轻柔开启晚安摇篮曲与绘本音效</p>
-        </div>
+        <button id="enter-room-btn" class="enter-btn"><span aria-hidden="true">✦</span> 翻开立体书</button>
       </section>
 
       <!-- 2. 故事联动互动小游戏：「刷牙超人打怪小游戏」浮层 -->

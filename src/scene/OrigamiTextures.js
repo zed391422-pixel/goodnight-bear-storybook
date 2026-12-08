@@ -1,5 +1,14 @@
 import * as THREE from 'three';
 
+export function loadPaperArt(url) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Could not load ' + url));
+    image.src = url;
+  });
+}
+
 function toTexture(canvas, { repeatX = 1, repeatY = 1, wrap = false } = {}) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -94,7 +103,7 @@ export function createCottonPaperBackTexture() {
 /**
  * 天蓝色精装布面绘本封面纹理（带柔和亚麻布纹与烫金边角）
  */
-export function createClothCoverTexture() {
+export function createClothCoverTexture(front = false) {
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -129,6 +138,30 @@ export function createClothCoverTexture() {
   ctx.lineWidth = 2;
   ctx.strokeRect(32, 32, size - 64, size - 64);
 
+  if (front) {
+    ctx.fillStyle = '#497f9f';
+    ctx.fillRect(0, 0, 36, size);
+    ctx.strokeStyle = '#ffe59c';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(264, 208, 76, 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.fillStyle = '#3f7190';
+    ctx.beginPath();
+    ctx.arc(264, 208, 67, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.fillStyle = '#ffda78';
+    drawStar(ctx, 264, 208, 49, 23);
+    for (const [x,y,r] of [[96,98,7],[394,116,9],[117,272,5],[424,243,5],[361,406,4],[159,402,4]]) {
+      drawStar(ctx, x, y, r, r/3);
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff2bf';
+    ctx.font = 'bold 45px "Microsoft YaHei", sans-serif';
+    ctx.fillText('刷牙超人小宇', 264, 350);
+    ctx.font = '20px "Microsoft YaHei", sans-serif';
+    ctx.fillText('晚 安 小 熊 绘 本', 264, 410);
+  }
   addCottonGrain(ctx, size, size, 0.035, 900);
   return toTexture(canvas);
 }
@@ -315,8 +348,12 @@ export function createBackSilhouetteTexture(img) {
   canvas.height = h;
   const ctx = canvas.getContext('2d');
 
-  // Draw original sprite to establish exact alpha mask
+  // The rear plane faces the other way. Mirror its stencil to match both edges.
+  ctx.save();
+  ctx.translate(w, 0);
+  ctx.scale(-1, 1);
   ctx.drawImage(img, 0, 0, w, h);
+  ctx.restore();
 
   // Replace RGB inside alpha mask with warm cream cotton paper
   ctx.globalCompositeOperation = 'source-in';
@@ -327,7 +364,8 @@ export function createBackSilhouetteTexture(img) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle vertical origami fold crease & cotton speckles inside silhouette
+  ctx.globalCompositeOperation = 'source-atop';
+  // Decorate within the existing silhouette without erasing its alpha.
   const crease = ctx.createLinearGradient(w * 0.45, 0, w * 0.55, 0);
   crease.addColorStop(0, 'rgba(155, 122, 80, 0)');
   crease.addColorStop(0.5, 'rgba(155, 122, 80, 0.14)');
