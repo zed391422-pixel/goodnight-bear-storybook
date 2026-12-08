@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.DS_Store
+*.local
+
+# 大体积定稿视频资产（每部约 30MB）由本地素材库同步至 public/assets/video/，不直接提交至 Git 仓库
+public/assets/video/*.mp4
