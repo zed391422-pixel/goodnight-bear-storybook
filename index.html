@@ -8,6 +8,7 @@
     />
     <title>晚安小熊的魔法立体书屋 · 《刷牙超人小宇》</title>
     <link rel="icon" type="image/png" href="./assets/images/brand_avatar.png" />
+    <link rel="preload" as="image" href="./assets/images/brand_avatar.png" />
   </head>
   <body class="mode-warm">
     <!-- 柔和暖水彩纸纹与氛围底层 -->
@@ -325,9 +326,10 @@
               <div class="book-art-frame" id="book-art-frame">
                 <img
                   id="book-page-img"
-                  src="./assets/pages/page_01.jpg"
                   alt="刷牙超人小宇 第1页插画"
                   class="book-page-img"
+                  loading="lazy"
+                  decoding="async"
                 />
                 <span class="book-swipe-hint" aria-hidden="true">划屏翻页</span>
                 <span id="book-page-badge" class="book-page-badge">1 / 8</span>
@@ -373,9 +375,12 @@
                 <button type="button" id="close-sheet-btn" class="sheet-close">收起</button>
               </div>
               <img
-                src="./assets/images/character_sheet.jpg"
+                id="sheet-img"
+                data-src="./assets/images/character_sheet.jpg"
                 alt="刷牙超人小宇角色定妆示例"
                 class="sheet-img"
+                loading="lazy"
+                decoding="async"
               />
               <p class="sheet-caption">
                 提供宝贝照片或外貌特征与小名，即可绘制专属发型、神态与小睡衣，让整本暖水彩绘本与有声动画里都是自家宝贝（照片仅用于绘制，交付后即删）。

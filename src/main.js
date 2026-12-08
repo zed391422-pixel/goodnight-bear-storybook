@@ -1,7 +1,6 @@
 import './styles/main.css';
 import { STORY_PAGES, VIDEO_VERSIONS, MEDALS } from './data/storyData.js';
 import { SoundManager } from './audio/SoundManager.js';
-import { PopUpRoomScene } from './scene/PopUpRoomScene.js';
 
 const appState = {
   entered: false,
@@ -60,6 +59,7 @@ const dom = {
   bookDots: document.getElementById('book-dots'),
   toggleSheetBtn: document.getElementById('toggle-sheet-btn'),
   sheetPopover: document.getElementById('sheet-popover'),
+  sheetImg: document.getElementById('sheet-img'),
   closeSheetBtn: document.getElementById('close-sheet-btn')
 };
 
@@ -90,10 +90,27 @@ function updateProjectedHotspots(projected) {
   }
 }
 
-const roomScene = new PopUpRoomScene(dom.canvas, {
-  onHotspotClick: (id) => handleHotspot(id),
-  onProjectHotspots: updateProjectedHotspots
-});
+let roomScene = null;
+let sceneInitPromise = null;
+
+function ensureRoomScene() {
+  if (roomScene) return Promise.resolve(roomScene);
+  if (!sceneInitPromise) {
+    sceneInitPromise = import('./scene/PopUpRoomScene.js').then(({ PopUpRoomScene }) => {
+      roomScene = new PopUpRoomScene(dom.canvas, {
+        onHotspotClick: (id) => handleHotspot(id),
+        onProjectHotspots: updateProjectedHotspots
+      });
+      return roomScene;
+    });
+  }
+  return sceneInitPromise;
+}
+
+// 首屏欢迎卡片先秒出，60ms 后静默预加载 Three.js 3D 书屋，不阻塞首屏打开
+setTimeout(() => {
+  ensureRoomScene().catch(() => {});
+}, 60);
 
 function showToast(text) {
   dom.storyToastText.textContent = text;
@@ -150,6 +167,7 @@ function handleHotspot(id) {
 }
 
 function toggleNightlightMode() {
+  if (!roomScene) return;
   const isMoon = roomScene.toggleMoonlightMode();
   appState.isMoonlightMode = isMoon;
   document.body.classList.toggle('mode-moonlight', isMoon);
@@ -167,6 +185,7 @@ function toggleNightlightMode() {
 }
 
 function triggerAlarmClock() {
+  if (!roomScene) return;
   roomScene.triggerClockWobble();
   sound.playClockChime();
   unlockMedal(
@@ -225,6 +244,7 @@ function syncVideoPlayUI() {
 }
 
 function openCinemaWithZoom() {
+  if (!roomScene) return;
   sound.playMagicBloom(0.6);
   sound.duckBgmForVideo();
 
@@ -252,7 +272,7 @@ function closeCinema(completedStory = false) {
   appState.activeModal = null;
 
   // 3. 恢复 Three.js 渲染循环并平滑退回立体书屋
-  roomScene.returnFromStorybook();
+  if (roomScene) roomScene.returnFromStorybook();
   sound.restoreBgmAfterVideo();
 
   const congrats = completedStory
@@ -327,9 +347,14 @@ function closeBookReader() {
    事件绑定
    ========================================================================= */
 function bindUIEvents() {
-  // 欢迎幕布点击解锁音视频并揭开立体书屋
+  // 欢迎幕布点击解锁音视频并揭开立体书屋（若 3D 仍在预加载则等待片刻）
   dom.enterRoomBtn.addEventListener('click', async () => {
     if (appState.entered) return;
+    const labelSpan = dom.enterRoomBtn.querySelector('span:last-child');
+    if (!roomScene && labelSpan) {
+      labelSpan.textContent = '正在推开魔法书屋…';
+    }
+    await ensureRoomScene();
     appState.entered = true;
     await sound.unlockAndStartBgm();
 
@@ -491,21 +516,24 @@ function bindUIEvents() {
   // 切后台或锁屏时自动省电静音，返回前台后恢复
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      roomScene.pause();
+      if (roomScene) roomScene.pause();
       sound.pauseForHidden();
       if (!dom.storyVideo.paused) {
         dom.storyVideo.pause();
       }
     } else {
       if (appState.activeModal !== 'cinema') {
-        roomScene.resume();
+        if (roomScene) roomScene.resume();
         sound.resumeFromHidden();
       }
     }
   });
 
-  // 角色设定样卡抽屉
+  // 角色设定样卡抽屉（按需懒加载设定图）
   dom.toggleSheetBtn.addEventListener('click', () => {
+    if (dom.sheetImg && !dom.sheetImg.getAttribute('src') && dom.sheetImg.dataset.src) {
+      dom.sheetImg.src = dom.sheetImg.dataset.src;
+    }
     dom.sheetPopover.classList.remove('is-hidden');
   });
   dom.closeSheetBtn.addEventListener('click', () => {
@@ -533,14 +561,14 @@ function bindUIEvents() {
 }
 
 initBookDots();
-renderBookPage(0, false);
 bindUIEvents();
 
 // 暴露只读运行态调试句柄，便于真机/浏览器端验收核查 WebGL 暂停与恢复状态
 window.__GOODNIGHT_BEAR__ = {
   getState: () => ({
     entered: appState.entered,
-    isPaused: roomScene.isPaused,
+    sceneReady: Boolean(roomScene),
+    isPaused: roomScene ? roomScene.isPaused : true,
     isMoonlightMode: appState.isMoonlightMode,
     activeModal: appState.activeModal,
     currentVideoVersion: appState.currentVideoVersion,
@@ -548,6 +576,6 @@ window.__GOODNIGHT_BEAR__ = {
     unlockedMedals: Array.from(appState.unlockedMedals),
     videoReadyState: dom.storyVideo.readyState,
     videoDuration: dom.storyVideo.duration,
-    pixelRatio: roomScene.renderer.getPixelRatio()
+    pixelRatio: roomScene ? roomScene.renderer.getPixelRatio() : 1
   })
 };
