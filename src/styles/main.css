@@ -44,18 +44,18 @@ body {
 }
 
 /* =========================================================================
-   暖水彩童书背景层（支持 温暖夜灯模式 <-> 梦幻星空月光模式 丝滑过渡）
+   暖水彩童书背景层（温暖睡前夜灯 <-> 梦幻星空月光丝滑过渡）
    ========================================================================= */
 .stage-backdrop {
   position: fixed;
   inset: 0;
   z-index: 0;
-  background: radial-gradient(circle at 26% 36%, #fff5dc 0%, #f4e3c3 48%, #e4cfa9 100%);
+  background: radial-gradient(circle at 26% 32%, #fff6df 0%, #f5e5c6 48%, #e4cfa9 100%);
   transition: background 0.9s ease;
 }
 
 body.mode-moonlight .stage-backdrop {
-  background: radial-gradient(circle at 74% 18%, #52679c 0%, #33436d 46%, #242f4f 100%);
+  background: radial-gradient(circle at 74% 18%, #4b6196 0%, #2e3e66 48%, #1e2845 100%);
 }
 
 .paper-grain {
@@ -83,12 +83,12 @@ body.mode-moonlight .stage-backdrop {
   height: 56vmax;
   left: -12vmax;
   top: 22%;
-  background: radial-gradient(circle, rgba(255, 211, 125, 0.65) 0%, rgba(255, 211, 125, 0) 72%);
+  background: radial-gradient(circle, rgba(255, 211, 125, 0.62) 0%, rgba(255, 211, 125, 0) 72%);
   opacity: 0.9;
 }
 
 body.mode-moonlight .ambient-glow--warm {
-  opacity: 0.28;
+  opacity: 0.24;
 }
 
 .ambient-glow--moon {
@@ -97,7 +97,7 @@ body.mode-moonlight .ambient-glow--warm {
   right: -10vmax;
   top: -8vmax;
   background: radial-gradient(circle, rgba(169, 206, 255, 0.55) 0%, rgba(169, 206, 255, 0) 70%);
-  opacity: 0.3;
+  opacity: 0.28;
 }
 
 body.mode-moonlight .ambient-glow--moon {
@@ -105,7 +105,7 @@ body.mode-moonlight .ambient-glow--moon {
 }
 
 /* =========================================================================
-   Three.js 2.5D 画布
+   3D 立体卧室画布
    ========================================================================= */
 .room-canvas {
   position: fixed;
@@ -118,123 +118,6 @@ body.mode-moonlight .ambient-glow--moon {
 }
 
 /* =========================================================================
-   投影交互热点层（柔和星光脉冲圈 + 童书标签）
-   ========================================================================= */
-.hotspots-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-}
-
-.hotspot-pin {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform: translate(-50%, -50%);
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px 5px 6px;
-  border: 1.5px solid rgba(255, 248, 232, 0.92);
-  border-radius: 999px;
-  background: rgba(255, 251, 242, 0.92);
-  color: var(--ink-primary);
-  font-family: var(--font-story);
-  font-size: 12px;
-  font-weight: 600;
-  box-shadow: 0 6px 18px rgba(92, 60, 28, 0.2), 0 0 0 2px rgba(244, 201, 114, 0.3);
-  cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.3s ease;
-  white-space: nowrap;
-}
-
-.hotspot-pin:hover,
-.hotspot-pin:focus-visible {
-  box-shadow: 0 8px 24px rgba(232, 168, 68, 0.42), 0 0 0 3px rgba(247, 205, 107, 0.55);
-  outline: none;
-}
-
-.hotspot-pin.is-hidden-pin {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.hotspot-pin--primary {
-  background: linear-gradient(135deg, #fff8e4 0%, #ffe6aa 100%);
-  border-color: #f4be55;
-  padding: 6px 12px 6px 7px;
-  box-shadow: 0 8px 24px rgba(226, 152, 46, 0.38), 0 0 0 3px rgba(255, 224, 140, 0.48);
-}
-
-.hotspot-dot {
-  position: relative;
-  z-index: 2;
-  width: 24px;
-  height: 24px;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, #f8cc68 0%, #e59b38 100%);
-  color: #fffef9;
-  font-size: 12px;
-  flex-shrink: 0;
-}
-
-.hotspot-pulse {
-  position: absolute;
-  left: 6px;
-  top: 50%;
-  width: 24px;
-  height: 24px;
-  margin-top: -12px;
-  border-radius: 999px;
-  border: 2px solid rgba(244, 189, 77, 0.85);
-  animation: starPulse 2.2s ease-out infinite;
-  pointer-events: none;
-}
-
-.hotspot-pin--primary .hotspot-pulse {
-  left: 7px;
-  border-color: rgba(236, 157, 45, 0.95);
-}
-
-.hotspot-tag {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  line-height: 1.15;
-}
-
-.hotspot-tag strong {
-  font-size: 12px;
-  color: var(--ink-primary);
-}
-
-.hotspot-tag small {
-  font-size: 10px;
-  font-weight: 500;
-  color: #9e6520;
-}
-
-.hotspot-pin.is-unlocked .hotspot-dot {
-  background: linear-gradient(135deg, #7eb8de 0%, #5695c4 100%);
-}
-
-@keyframes starPulse {
-  0% {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(2.1);
-    opacity: 0;
-  }
-}
-
-/* =========================================================================
    顶部童书风 HUD
    ========================================================================= */
 .room-hud {
@@ -242,7 +125,7 @@ body.mode-moonlight .ambient-glow--moon {
   top: max(12px, env(safe-area-inset-top));
   left: 14px;
   right: 14px;
-  z-index: 12;
+  z-index: 14;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -261,8 +144,9 @@ body.mode-moonlight .ambient-glow--moon {
 .hud-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   pointer-events: auto;
+  min-width: 0;
 }
 
 .brand-pill,
@@ -270,7 +154,7 @@ body.mode-moonlight .ambient-glow--moon {
 .icon-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   border-radius: 999px;
   background: rgba(255, 251, 242, 0.9);
   border: 1.5px solid rgba(226, 207, 169, 0.95);
@@ -281,6 +165,7 @@ body.mode-moonlight .ambient-glow--moon {
 
 .brand-pill {
   padding: 4px 12px 4px 4px;
+  min-width: 0;
 }
 
 .brand-avatar {
@@ -290,23 +175,27 @@ body.mode-moonlight .ambient-glow--moon {
   object-fit: cover;
   border: 2px solid #f5cf7a;
   background: #fff8eb;
+  flex-shrink: 0;
 }
 
 .brand-text {
   display: flex;
   flex-direction: column;
   line-height: 1.18;
+  min-width: 0;
 }
 
 .brand-room {
   font-size: 13px;
   font-weight: 700;
   color: var(--ink-primary);
+  white-space: nowrap;
 }
 
 .brand-sub {
   font-size: 10.5px;
   color: var(--ink-secondary);
+  white-space: nowrap;
 }
 
 .medal-pill,
@@ -315,18 +204,31 @@ body.mode-moonlight .ambient-glow--moon {
   font-family: var(--font-story);
   color: var(--ink-primary);
   cursor: pointer;
-  transition: transform 0.18s ease, background 0.25s ease;
+  transition: transform 0.18s ease, background 0.25s ease, border-color 0.25s ease;
+  white-space: nowrap;
 }
 
 .medal-pill:active,
 .icon-pill:active {
-  transform: scale(0.96);
+  transform: scale(0.95);
+}
+
+.icon-pill--square {
+  padding: 7px 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.icon-pill.is-follow {
+  background: linear-gradient(135deg, #e7f4fd 0%, #d4ebfb 100%);
+  border-color: #96c4e5;
+  color: #2c5272;
 }
 
 .medal-stars {
   display: inline-flex;
-  gap: 2px;
-  font-size: 14px;
+  gap: 1.5px;
+  font-size: 13px;
 }
 
 .star-slot {
@@ -350,6 +252,11 @@ body.mode-moonlight .ambient-glow--moon {
   gap: 5px;
   font-size: 12px;
   font-weight: 600;
+}
+
+.hud-pill-emoji {
+  font-size: 13px;
+  line-height: 1;
 }
 
 .bgm-icon {
@@ -376,57 +283,53 @@ body.mode-moonlight .ambient-glow--moon {
 }
 
 /* =========================================================================
-   底部气泡提示 & 快捷轻入口
+   顶部柔和故事气泡提示（位于顶部 HUD 下方，不与左下摇杆或右下按钮冲突）
    ========================================================================= */
-.room-footer {
+.toast-dock {
   position: fixed;
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
   left: 14px;
   right: 14px;
-  bottom: max(14px, env(safe-area-inset-bottom));
   z-index: 12;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
+  justify-content: center;
   pointer-events: none;
-  transition: opacity 0.45s ease, transform 0.45s ease;
+  transition: opacity 0.4s ease, transform 0.4s ease;
 }
 
-.room-footer.is-hidden {
+.toast-dock.is-hidden {
   opacity: 0;
-  transform: translateY(18px);
-  pointer-events: none;
+  transform: translateY(-10px);
 }
 
 .story-toast {
-  pointer-events: auto;
-  max-width: 520px;
-  width: 100%;
-  display: flex;
+  max-width: 500px;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 14px;
-  border-radius: 18px;
-  background: rgba(255, 251, 242, 0.94);
-  border: 1.5px solid rgba(232, 206, 158, 0.95);
-  box-shadow: 0 10px 26px var(--shadow-warm);
+  gap: 9px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: rgba(255, 251, 242, 0.9);
+  border: 1.5px solid rgba(232, 206, 158, 0.92);
+  box-shadow: 0 8px 22px var(--shadow-warm);
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   transition: transform 0.25s ease, opacity 0.25s ease;
 }
 
 .story-toast.is-pop {
-  animation: toastPop 0.38s ease;
+  animation: toastPop 0.36s ease;
 }
 
 @keyframes toastPop {
-  0% { transform: scale(0.95) translateY(4px); }
-  60% { transform: scale(1.02) translateY(-2px); }
+  0% { transform: scale(0.95) translateY(-4px); }
+  60% { transform: scale(1.02) translateY(1px); }
   100% { transform: scale(1) translateY(0); }
 }
 
 .toast-avatar {
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   border-radius: 999px;
   flex-shrink: 0;
   border: 1.5px solid #f0c975;
@@ -434,35 +337,207 @@ body.mode-moonlight .ambient-glow--moon {
 
 .toast-text {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.42;
+  font-size: 12.5px;
+  line-height: 1.38;
   color: var(--ink-primary);
-  font-weight: 500;
+  font-weight: 600;
 }
 
-.quick-dock {
-  pointer-events: auto;
+/* =========================================================================
+   靠近 3D 互动点浮现的暖金色互动按钮
+   ========================================================================= */
+.proximity-bar {
+  position: fixed;
+  left: 14px;
+  right: 14px;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 114px);
+  z-index: 15;
   display: flex;
+  justify-content: center;
+  pointer-events: none;
+  transition: opacity 0.26s ease, transform 0.26s ease;
+}
+
+.proximity-bar.is-hidden {
+  opacity: 0;
+  transform: translateY(12px) scale(0.94);
+  pointer-events: none;
+}
+
+.proximity-btn {
+  pointer-events: auto;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
   gap: 8px;
+  padding: 11px 22px;
+  border-radius: 999px;
+  border: 2px solid #fff7e0;
+  background: linear-gradient(135deg, #f9d472 0%, #e69c35 100%);
+  color: #fffef9;
+  font-family: var(--font-story);
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 2px rgba(132, 72, 16, 0.35);
+  box-shadow: 0 10px 26px rgba(224, 148, 42, 0.45), 0 0 0 4px rgba(255, 224, 138, 0.38);
+  cursor: pointer;
+  animation: proxPulse 2.2s ease-in-out infinite;
+  transition: transform 0.16s ease;
+}
+
+.proximity-btn:active {
+  transform: scale(0.96);
+}
+
+@keyframes proxPulse {
+  0%, 100% { box-shadow: 0 10px 26px rgba(224, 148, 42, 0.45), 0 0 0 3px rgba(255, 224, 138, 0.35); }
+  50% { box-shadow: 0 12px 30px rgba(224, 148, 42, 0.56), 0 0 0 7px rgba(255, 224, 138, 0.22); }
+}
+
+/* =========================================================================
+   底部操控区：左下虚拟摇杆 + 右下动作与快捷入口
+   ========================================================================= */
+.room-controls {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 14;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.room-controls.is-hidden {
+  opacity: 0;
+  transform: translateY(20px);
+  pointer-events: none;
+}
+
+.joystick-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.virtual-joystick {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  background: radial-gradient(circle at center, rgba(255, 251, 242, 0.72) 0%, rgba(247, 234, 209, 0.54) 100%);
+  border: 2px solid rgba(255, 249, 235, 0.88);
+  box-shadow: 0 8px 24px rgba(84, 56, 28, 0.2), inset 0 0 0 3px rgba(226, 200, 152, 0.32);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.joystick-cross {
+  position: absolute;
+  inset: 22px;
+  border-radius: 999px;
+  border: 1.5px dashed rgba(154, 114, 68, 0.28);
+  pointer-events: none;
+}
+
+.joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  margin-top: -20px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f9d578 0%, #e59c39 100%);
+  border: 2.5px solid #fffdf6;
+  box-shadow: 0 6px 16px rgba(176, 108, 28, 0.36);
+  pointer-events: none;
+  transition: transform 0.06s linear;
+}
+
+.virtual-joystick.is-active .joystick-knob {
+  box-shadow: 0 6px 20px rgba(226, 149, 42, 0.56);
+}
+
+.joystick-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 251, 242, 0.78);
+  border: 1px solid rgba(226, 207, 169, 0.75);
+}
+
+body.mode-moonlight .joystick-hint {
+  background: rgba(255, 251, 242, 0.88);
+}
+
+.action-cluster {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.jump-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 2px solid #fff8e6;
+  background: linear-gradient(135deg, #87c0e8 0%, #5e9ed1 100%);
+  color: #fffef9;
+  font-family: var(--font-story);
+  font-size: 13.5px;
+  font-weight: 800;
+  box-shadow: 0 8px 20px rgba(68, 122, 168, 0.34);
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.2s ease;
+}
+
+.jump-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(68, 122, 168, 0.42);
+}
+
+.jump-btn:active {
+  transform: scale(0.95);
+}
+
+.quick-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
 
 .dock-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   padding: 9px 14px;
   border-radius: 999px;
   border: 1.5px solid #e2cfa9;
   background: rgba(255, 251, 242, 0.94);
   color: var(--ink-primary);
   font-family: var(--font-story);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 700;
   box-shadow: 0 6px 18px var(--shadow-warm);
   cursor: pointer;
+  white-space: nowrap;
   transition: transform 0.16s ease, box-shadow 0.2s ease;
 }
 
@@ -472,7 +547,7 @@ body.mode-moonlight .ambient-glow--moon {
 }
 
 .dock-btn:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 .dock-btn--primary {
@@ -480,12 +555,6 @@ body.mode-moonlight .ambient-glow--moon {
   border-color: #d98d2b;
   color: #fffef9;
   text-shadow: 0 1px 2px rgba(133, 74, 15, 0.35);
-}
-
-.dock-btn--soft {
-  background: rgba(233, 244, 253, 0.94);
-  border-color: #b8d6ec;
-  color: #355470;
 }
 
 /* =========================================================================
@@ -542,7 +611,7 @@ body.mode-moonlight .ambient-glow--moon {
   justify-content: center;
   padding: 20px;
   background:
-    radial-gradient(circle at 50% 24%, rgba(255, 247, 224, 0.92), rgba(241, 225, 195, 0.94) 68%, rgba(226, 204, 168, 0.96) 100%);
+    radial-gradient(circle at 50% 24%, rgba(255, 247, 224, 0.94), rgba(241, 225, 195, 0.95) 68%, rgba(226, 204, 168, 0.96) 100%);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   transition: opacity 0.65s ease, transform 0.65s ease;
@@ -570,8 +639,8 @@ body.mode-moonlight .ambient-glow--moon {
 
 .welcome-badge-wrap {
   position: relative;
-  width: 112px;
-  height: 112px;
+  width: 108px;
+  height: 108px;
   margin: 0 auto 14px;
 }
 
@@ -590,8 +659,8 @@ body.mode-moonlight .ambient-glow--moon {
 
 .welcome-avatar {
   position: relative;
-  width: 112px;
-  height: 112px;
+  width: 108px;
+  height: 108px;
   border-radius: 999px;
   object-fit: cover;
   border: 4px solid #fff8ea;
@@ -725,11 +794,11 @@ body.mode-moonlight .ambient-glow--moon {
 }
 
 /* =========================================================================
-   2. 绘本动画影院浮层（原生 <video playsinline>）
+   2. 晚安小熊魔法影院浮层（单版精选有声动画，无黑边 9:16 比例）
    ========================================================================= */
 .cinema-shell {
   width: 100%;
-  max-width: 740px;
+  max-width: 720px;
   height: min(92dvh, 760px);
   display: flex;
   flex-direction: column;
@@ -745,7 +814,6 @@ body.mode-moonlight .ambient-glow--moon {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px;
   flex-shrink: 0;
 }
@@ -774,47 +842,12 @@ body.mode-moonlight .ambient-glow--moon {
 
 .cinema-title {
   margin: 0;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 800;
   color: var(--ink-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.cinema-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.version-switch {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: 999px;
-  background: #efe1c4;
-  border: 1px solid #dfcaa2;
-}
-
-.version-pill {
-  border: none;
-  background: transparent;
-  padding: 5px 12px;
-  border-radius: 999px;
-  font-family: var(--font-story);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-secondary);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.2s ease, color 0.2s ease;
-}
-
-.version-pill.is-active {
-  background: #fffdf8;
-  color: var(--ink-primary);
-  box-shadow: 0 2px 8px rgba(114, 78, 35, 0.16);
 }
 
 .cinema-stage {
@@ -963,7 +996,7 @@ body.mode-moonlight .ambient-glow--moon {
   color: var(--ink-secondary);
 }
 
-.version-desc {
+.video-story-desc {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1297,95 +1330,120 @@ body.mode-moonlight .ambient-glow--moon {
 }
 
 /* =========================================================================
-   手机竖屏适配 (390×844 及以下)
+   手机竖屏适配 (390×844 及 375×667)
    ========================================================================= */
 @media (max-width: 720px) {
   .room-hud {
     top: max(10px, env(safe-area-inset-top));
     left: 10px;
     right: 10px;
+    gap: 5px;
+  }
+
+  .hud-right {
+    gap: 4px;
   }
 
   .brand-pill {
-    padding: 3px 10px 3px 3px;
+    padding: 3px 9px 3px 3px;
+    gap: 6px;
   }
 
   .brand-avatar {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
   }
 
   .brand-room {
-    font-size: 12px;
+    font-size: 11.5px;
   }
 
   .brand-sub {
-    font-size: 10px;
+    font-size: 9.5px;
   }
 
-  .medal-pill,
+  .medal-pill {
+    padding: 5px 8px;
+    gap: 4px;
+  }
+
+  .medal-stars {
+    display: none;
+  }
+
+  .medal-count {
+    font-size: 11px;
+  }
+
   .icon-pill {
-    padding: 6px 9px;
+    padding: 6px 8px;
   }
 
+  .hud-pill-label,
   .bgm-label {
     display: none;
   }
 
-  .hotspot-pin {
-    font-size: 11px;
-    padding: 4px 8px 4px 5px;
-  }
-
-  .hotspot-dot {
-    width: 22px;
-    height: 22px;
-    font-size: 11px;
-  }
-
-  .hotspot-pulse {
-    left: 5px;
-    width: 22px;
-    height: 22px;
-    margin-top: -11px;
-  }
-
-  .room-footer {
+  .toast-dock {
+    top: calc(max(10px, env(safe-area-inset-top)) + 44px);
     left: 10px;
     right: 10px;
-    bottom: max(10px, env(safe-area-inset-bottom));
-    gap: 8px;
   }
 
   .story-toast {
-    padding: 7px 11px;
-    border-radius: 15px;
+    padding: 6px 11px;
+    border-radius: 16px;
   }
 
   .toast-avatar {
-    width: 26px;
-    height: 26px;
+    width: 22px;
+    height: 22px;
   }
 
   .toast-text {
-    font-size: 12px;
-    line-height: 1.38;
+    font-size: 11.5px;
+    line-height: 1.35;
   }
 
-  .quick-dock {
-    width: 100%;
-    max-width: 420px;
-    flex-wrap: nowrap;
-    gap: 6px;
+  .proximity-bar {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 114px);
+  }
+
+  .proximity-btn {
+    padding: 10px 18px;
+    font-size: 13.5px;
+  }
+
+  .room-controls {
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .virtual-joystick {
+    width: 88px;
+    height: 88px;
+  }
+
+  .joystick-knob {
+    width: 36px;
+    height: 36px;
+    margin-left: -18px;
+    margin-top: -18px;
+  }
+
+  .joystick-hint {
+    font-size: 10px;
+  }
+
+  .jump-btn {
+    padding: 9px 15px;
+    font-size: 12.5px;
   }
 
   .dock-btn {
-    flex: 1 1 0;
-    justify-content: center;
-    min-height: 40px;
-    padding: 8px 6px;
+    padding: 8px 11px;
     font-size: 12px;
-    white-space: nowrap;
   }
 
   .cinema-shell {
@@ -1393,26 +1451,6 @@ body.mode-moonlight .ambient-glow--moon {
     padding: 11px 12px;
     border-radius: 22px;
     gap: 8px;
-  }
-
-  .cinema-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 7px;
-  }
-
-  .cinema-actions {
-    justify-content: center;
-  }
-
-  .version-switch {
-    width: 100%;
-  }
-
-  .version-pill {
-    flex: 1;
-    text-align: center;
-    padding: 6px 10px;
   }
 
   .cinema-title {
@@ -1424,7 +1462,7 @@ body.mode-moonlight .ambient-glow--moon {
     font-size: 12px;
   }
 
-  .version-desc {
+  .video-story-desc {
     display: none;
   }
 
@@ -1508,7 +1546,7 @@ body.mode-moonlight .ambient-glow--moon {
   }
 }
 
-/* 紧凑小屏手机适配（如 iPhone SE 375×667、微信内嵌浏览器带底栏） */
+/* 紧凑小屏手机适配（如 iPhone SE 375×667） */
 @media (max-height: 700px) and (max-width: 720px) {
   .welcome-curtain {
     padding: 12px;
@@ -1523,8 +1561,8 @@ body.mode-moonlight .ambient-glow--moon {
 
   .welcome-badge-wrap,
   .welcome-avatar {
-    width: 84px;
-    height: 84px;
+    width: 82px;
+    height: 82px;
     margin-bottom: 10px;
   }
 

@@ -4,7 +4,7 @@ import { STORY_META } from '../data/storyData.js';
  * 温和童书风声音管理器：
  * - 手势解锁 Web Audio API 与 HTML5 Audio
  * - 背景晚安摇篮曲（支持淡入淡出、播片自动静音暂停、退片自动恢复）
- * - 真实魔法星光音效（v9_magic_bloom.wav）+ 低延迟 Web Audio 轻脆手绘风交互音效
+ * - 魔法星光音效 + 低延迟 Web Audio 轻脆手绘风交互音效
  */
 export class SoundManager {
   constructor() {
@@ -180,6 +180,31 @@ export class SoundManager {
 
   playStarUnlock() {
     this._playToneSequence([523.25, 659.25, 783.99, 1046.5, 1318.5], 0.085, 'triangle', 0.09);
+  }
+
+  playBubblePop() {
+    this._playToneSequence([587.33, 783.99, 987.77, 1318.5], 0.06, 'sine', 0.085);
+  }
+
+  playJumpHop() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(620, now + 0.13);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.09, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.18);
+  }
+
+  playCapeFanfare() {
+    this._playToneSequence([523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98], 0.08, 'triangle', 0.1);
   }
 
   _playWoodTick(delaySec) {

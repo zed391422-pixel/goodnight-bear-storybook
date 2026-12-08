@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "晚安小熊的魔法立体书屋 — Three.js 2.5D 互动绘本 H5 演示原型 (MVP)",
+  "description": "晚安小熊的魔法立体书屋 — 3D 可旋转可漫游手绘水彩互动绘本",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
     "build": "vite build",

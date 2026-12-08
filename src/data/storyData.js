@@ -1,34 +1,54 @@
 export const STORY_META = {
   brandName: '晚安小熊定制绘本',
-  roomTitle: '小宇的晚安卧室',
+  roomTitle: '小宇的 3D 晚安卧室',
   bookTitle: '《刷牙超人小宇》',
-  subtitle: '温暖出版级儿童水彩互动绘本',
+  subtitle: '温暖手绘水彩立体互动书屋',
   avatarUrl: './assets/images/brand_avatar.png',
   characterSheetUrl: './assets/images/character_sheet.jpg',
   roomImageUrl: './assets/images/room_bed_refusal.jpg',
   deskBookImageUrl: './assets/images/desk_storybook.jpg',
+  page1ImageUrl: './assets/pages/page_01.jpg',
   bgmUrl: './assets/audio/bgm_moonlit_storybook.mp3',
   magicBloomSfxUrl: './assets/audio/sfx_magic_bloom.wav'
 };
 
-export const VIDEO_VERSIONS = {
-  v7: {
-    id: 'v7',
-    label: '完整故事版',
-    badge: '默认推荐',
-    title: '《刷牙超人小宇》· 完整睡前故事',
-    desc: '轻柔晚安配乐与温柔讲述，陪宝贝安心刷牙入睡',
-    src: './assets/video/ep01_v7_bedtime.mp4',
-    poster: './assets/images/desk_storybook.jpg'
+export const STORY_VIDEO = {
+  title: '《刷牙超人小宇》· 有声动画绘本',
+  desc: '轻柔晚安配乐与温柔讲述，陪小宇变身刷牙小超人安心入睡',
+  src: './assets/video/ep01_v9_2_story.mp4',
+  poster: './assets/images/desk_storybook.jpg'
+};
+
+export const STATIONS = {
+  storybook: {
+    id: 'storybook',
+    name: '发光绘本',
+    prompt: '✨ 翻开《刷牙超人小宇》动画',
+    icon: '✨'
   },
-  v9: {
-    id: 'v9',
-    label: '奇幻开场版',
-    badge: '魔法翻书',
-    title: '《刷牙超人小宇》· 奇幻开场版',
-    desc: '从睡前卧室翻开魔法绘本，走进小宇的刷牙大冒险',
-    src: './assets/video/ep01_v9_douyin.mp4',
-    poster: './assets/images/room_bed_refusal.jpg'
+  nightlight: {
+    id: 'nightlight',
+    name: '小熊夜灯',
+    prompt: '☾ 轻拍小熊夜灯',
+    icon: '☾'
+  },
+  clock: {
+    id: 'clock',
+    name: '晚安闹钟',
+    prompt: '⏰ 晃一晃晚安闹钟',
+    icon: '⏰'
+  },
+  monsters: {
+    id: 'monsters',
+    name: '糖果小怪兽',
+    prompt: '🫧 泡泡赶跑小怪兽',
+    icon: '🫧'
+  },
+  bookshelf: {
+    id: 'bookshelf',
+    name: '水彩书架',
+    prompt: '📖 翻阅水彩绘本',
+    icon: '📖'
   }
 };
 
@@ -118,20 +138,26 @@ export const STORY_PAGES = [
 export const MEDALS = [
   {
     id: 'nightlight',
-    label: '小熊暖夜灯',
-    starText: '星光探索星',
-    unlockToast: '点亮 1 颗晚安探索星 ⭐ 小熊夜灯正在温柔守护房间！'
+    label: '小熊夜灯',
+    starText: '暖光探索星',
+    unlockToast: '点亮 1 颗探索星 ⭐ 小熊夜灯正在温柔守护卧室！'
   },
   {
     id: 'clock',
-    label: '晚安小闹钟',
+    label: '晚安闹钟',
     starText: '守时探索星',
-    unlockToast: '点亮 1 颗晚安探索星 ⭐ 八点半的魔法故事时刻到啦！'
+    unlockToast: '点亮 1 颗探索星 ⭐ 晚上八点半的魔法故事时刻到啦！'
+  },
+  {
+    id: 'monsters',
+    label: '糖果小怪兽',
+    starText: '泡泡勇气星',
+    unlockToast: '点亮 1 颗探索星 ⭐ 泡泡冲锋车出发，三只糖果小怪兽咯咯笑着逃跑啦！'
   },
   {
     id: 'storybook',
-    label: '刷牙小超人',
+    label: '发光绘本',
     starText: '刷牙小超人 ⭐',
-    unlockToast: '恭喜点亮「刷牙小超人 ⭐」晚安勋章！小宇的牙齿亮晶晶啦！'
+    unlockToast: '点亮「刷牙小超人 ⭐」探索星！小宇的牙齿亮晶晶啦！'
   }
 ];
