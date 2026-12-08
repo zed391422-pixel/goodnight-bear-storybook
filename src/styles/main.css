@@ -490,7 +490,7 @@ body.mode-moonlight .joystick-hint {
   pointer-events: auto;
 }
 
-.jump-btn {
+.brushing-cta-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -498,23 +498,32 @@ body.mode-moonlight .joystick-hint {
   padding: 10px 18px;
   border-radius: 999px;
   border: 2px solid #fff8e6;
-  background: linear-gradient(135deg, #87c0e8 0%, #5e9ed1 100%);
+  background: linear-gradient(135deg, #6ec4ea 0%, #489bd4 100%);
   color: #fffef9;
   font-family: var(--font-story);
   font-size: 13.5px;
   font-weight: 800;
-  box-shadow: 0 8px 20px rgba(68, 122, 168, 0.34);
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 2px rgba(32, 74, 114, 0.35);
+  box-shadow: 0 8px 22px rgba(58, 134, 192, 0.42), 0 0 0 3px rgba(178, 226, 250, 0.36);
   cursor: pointer;
+  white-space: nowrap;
   transition: transform 0.16s ease, box-shadow 0.2s ease;
 }
 
-.jump-btn:hover {
+.brushing-cta-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 10px 24px rgba(68, 122, 168, 0.42);
+  box-shadow: 0 10px 26px rgba(58, 134, 192, 0.5), 0 0 0 4px rgba(178, 226, 250, 0.42);
 }
 
-.jump-btn:active {
+.brushing-cta-btn:active {
   transform: scale(0.95);
+}
+
+.dock-btn--hop {
+  background: linear-gradient(135deg, #eef7fd 0%, #d9edfa 100%);
+  border-color: #9ec8e6;
+  color: #2f5b7e;
 }
 
 .quick-shortcuts {
@@ -794,7 +803,317 @@ body.mode-moonlight .joystick-hint {
 }
 
 /* =========================================================================
-   2. 晚安小熊魔法影院浮层（单版精选有声动画，无黑边 9:16 比例）
+   2. 刷牙超人打怪互动小游戏浮层（暖棉纸绘本卡片 + 60fps Canvas 刷牙互动）
+   ========================================================================= */
+.brushing-shell {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  max-height: min(94dvh, 740px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, #fffcf5 0%, #f8eed9 100%);
+  border: 2px solid #e4cfa7;
+  box-shadow: 0 26px 64px rgba(45, 29, 14, 0.36);
+  overflow: hidden;
+}
+
+.brushing-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.brushing-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.brushing-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+.brushing-progress-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e9f6fd;
+  border: 1.5px solid #a8d4ec;
+  color: #2e5d80;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.brushing-beats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.beat-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f3e8d2;
+  border: 1px solid #e2cfa9;
+  color: #8c6d4e;
+  font-size: 11px;
+  font-weight: 700;
+  transition: background 0.25s ease, color 0.25s ease, transform 0.25s ease;
+}
+
+.beat-pill.is-active {
+  background: linear-gradient(135deg, #f8cf6c 0%, #e59c39 100%);
+  border-color: #d98d2b;
+  color: #fffef9;
+  transform: scale(1.04);
+}
+
+.beat-pill.is-done {
+  background: #def4e6;
+  border-color: #97d1ad;
+  color: #2d6f49;
+}
+
+.beat-arrow {
+  font-size: 11px;
+  color: #bda381;
+  font-weight: 700;
+}
+
+.brushing-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 640 / 440;
+  max-height: 58dvh;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 2.5px solid #e4cfa7;
+  background: #f5f9fc;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.65);
+  touch-action: none;
+}
+
+.brushing-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.brushing-canvas:active {
+  cursor: grabbing;
+}
+
+.brushing-foam-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 22px;
+  border-radius: 999px;
+  border: 2.5px solid #fffef8;
+  background: linear-gradient(135deg, #74cbf0 0%, #449cd6 100%);
+  color: #fffef9;
+  font-family: var(--font-story);
+  font-size: 14.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 10px 26px rgba(48, 126, 186, 0.45), 0 0 0 4px rgba(186, 232, 252, 0.48);
+  cursor: pointer;
+  animation: proxPulse 2s ease-in-out infinite;
+}
+
+.brushing-foam-btn.is-hidden {
+  display: none;
+}
+
+.brushing-victory {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 16px;
+  border-radius: 24px;
+  background: radial-gradient(circle at center, rgba(255, 250, 232, 0.97) 0%, rgba(247, 234, 204, 0.97) 100%);
+  overflow-y: auto;
+  animation: fadeInScale 0.35s ease;
+}
+
+.brushing-victory.is-hidden {
+  display: none;
+}
+
+@keyframes fadeInScale {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.victory-card {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 7px;
+}
+
+.victory-hero-wrap {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.victory-rays {
+  position: absolute;
+  inset: -14px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 220, 110, 0.72) 0%, rgba(255, 220, 110, 0) 70%);
+  animation: gentleHalo 2.6s ease-in-out infinite;
+}
+
+.victory-hero-img {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 16px rgba(140, 96, 36, 0.25));
+}
+
+.victory-badge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #fff3c8;
+  border: 1.5px solid #ebba52;
+  color: #8a5614;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.victory-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--ink-primary);
+}
+
+.victory-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.victory-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+}
+
+.victory-btn {
+  width: 100%;
+  max-width: 310px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-family: var(--font-story);
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+.victory-btn:active {
+  transform: scale(0.97);
+}
+
+.victory-btn--primary {
+  border: 2px solid #fff8e2;
+  background: linear-gradient(135deg, #f8cf6c 0%, #e49732 100%);
+  color: #fffef9;
+  box-shadow: 0 8px 20px rgba(226, 150, 48, 0.38);
+}
+
+.victory-btn--secondary {
+  border: 1.5px solid #96c4e5;
+  background: linear-gradient(135deg, #eef7fd 0%, #d8ecfa 100%);
+  color: #285375;
+}
+
+.victory-replay-link {
+  border: none;
+  background: transparent;
+  color: #8e6f4f;
+  font-family: var(--font-story);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 2px 8px;
+}
+
+.brushing-footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 12px;
+  border-radius: 15px;
+  background: rgba(255, 253, 248, 0.92);
+  border: 1.5px solid #e7d5b2;
+  flex-shrink: 0;
+}
+
+.brushing-footer-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1.5px solid #f0c975;
+  flex-shrink: 0;
+}
+
+.brushing-prompt {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink-primary);
+}
+
+/* =========================================================================
+   3. 晚安小熊魔法影院浮层（单版精选有声动画，无黑边 9:16 比例）
    ========================================================================= */
 .cinema-shell {
   width: 100%;
@@ -1436,13 +1755,72 @@ body.mode-moonlight .joystick-hint {
     font-size: 10px;
   }
 
-  .jump-btn {
-    padding: 9px 15px;
+  .brushing-cta-btn {
+    padding: 8px 14px;
     font-size: 12.5px;
   }
 
   .dock-btn {
-    padding: 8px 11px;
+    padding: 7px 10px;
+    font-size: 11.5px;
+  }
+
+  .brushing-shell {
+    max-height: 94dvh;
+    padding: 11px 12px;
+    border-radius: 22px;
+    gap: 8px;
+  }
+
+  .brushing-title {
+    font-size: 14px;
+  }
+
+  .brushing-progress-pill {
+    font-size: 10.5px;
+    padding: 2px 8px;
+  }
+
+  .beat-pill {
+    font-size: 10px;
+    padding: 3px 7px;
+  }
+
+  .brushing-stage {
+    aspect-ratio: 640 / 460;
+    max-height: 60dvh;
+  }
+
+  .brushing-foam-btn {
+    padding: 9px 16px;
+    font-size: 13px;
+    bottom: 10px;
+  }
+
+  .victory-hero-wrap {
+    width: 96px;
+    height: 96px;
+  }
+
+  .victory-hero-img {
+    width: 92px;
+    height: 92px;
+  }
+
+  .victory-title {
+    font-size: 17px;
+  }
+
+  .victory-desc {
+    font-size: 12px;
+  }
+
+  .victory-btn {
+    padding: 8px 14px;
+    font-size: 12.5px;
+  }
+
+  .brushing-prompt {
     font-size: 12px;
   }
 

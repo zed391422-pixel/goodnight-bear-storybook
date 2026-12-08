@@ -1,15 +1,26 @@
 export const STORY_META = {
   brandName: '晚安小熊定制绘本',
-  roomTitle: '小宇的 3D 晚安卧室',
+  roomTitle: '小宇的折纸立体书',
   bookTitle: '《刷牙超人小宇》',
-  subtitle: '温暖手绘水彩立体互动书屋',
+  subtitle: '温暖手绘水彩立体折纸绘本',
   avatarUrl: './assets/images/brand_avatar.png',
   characterSheetUrl: './assets/images/character_sheet.jpg',
   roomImageUrl: './assets/images/room_bed_refusal.jpg',
   deskBookImageUrl: './assets/images/desk_storybook.jpg',
+  bathroomImageUrl: './assets/pages/page_07.jpg',
   page1ImageUrl: './assets/pages/page_01.jpg',
   bgmUrl: './assets/audio/bgm_moonlit_storybook.mp3',
   magicBloomSfxUrl: './assets/audio/sfx_magic_bloom.wav'
+};
+
+export const CUTOUT_ASSETS = {
+  xiaoyuFront: './assets/cutouts/xiaoyu_front.png',
+  xiaoyuSide: './assets/cutouts/xiaoyu_side.png',
+  xiaoyuThreeQuarter: './assets/cutouts/xiaoyu_threequarter.png',
+  xiaoyuSuperhero: './assets/cutouts/xiaoyu_superhero.png',
+  monsterPink: './assets/cutouts/monster_pink.png',
+  monsterYellow: './assets/cutouts/monster_yellow.png',
+  monsterPurple: './assets/cutouts/monster_purple.png'
 };
 
 export const STORY_VIDEO = {
@@ -20,34 +31,28 @@ export const STORY_VIDEO = {
 };
 
 export const STATIONS = {
+  brushing_game: {
+    id: 'brushing_game',
+    name: '糖果小怪兽刷牙区',
+    prompt: '🫧 玩刷牙超人打怪小游戏',
+    icon: '🫧'
+  },
   storybook: {
     id: 'storybook',
-    name: '发光绘本',
-    prompt: '✨ 翻开《刷牙超人小宇》动画',
+    name: '发光魔法绘本',
+    prompt: '✨ 看《刷牙超人小宇》有声动画',
     icon: '✨'
   },
   nightlight: {
     id: 'nightlight',
-    name: '小熊夜灯',
-    prompt: '☾ 轻拍小熊夜灯',
+    name: '晚安夜灯月亮卡',
+    prompt: '☾ 切换台灯 / 月光星空',
     icon: '☾'
-  },
-  clock: {
-    id: 'clock',
-    name: '晚安闹钟',
-    prompt: '⏰ 晃一晃晚安闹钟',
-    icon: '⏰'
-  },
-  monsters: {
-    id: 'monsters',
-    name: '糖果小怪兽',
-    prompt: '🫧 泡泡赶跑小怪兽',
-    icon: '🫧'
   },
   bookshelf: {
     id: 'bookshelf',
-    name: '水彩书架',
-    prompt: '📖 翻阅水彩绘本',
+    name: '手绘水彩绘本',
+    prompt: '📖 翻阅 8 页水彩绘本',
     icon: '📖'
   }
 };
@@ -138,26 +143,20 @@ export const STORY_PAGES = [
 export const MEDALS = [
   {
     id: 'nightlight',
-    label: '小熊夜灯',
-    starText: '暖光探索星',
-    unlockToast: '点亮 1 颗探索星 ⭐ 小熊夜灯正在温柔守护卧室！'
+    label: '晚安夜灯月亮卡',
+    starText: '星月守护星',
+    unlockToast: '点亮 1 颗探索星 ⭐ 小熊月亮夜灯正温柔照亮整本折纸书！'
   },
   {
-    id: 'clock',
-    label: '晚安闹钟',
-    starText: '守时探索星',
-    unlockToast: '点亮 1 颗探索星 ⭐ 晚上八点半的魔法故事时刻到啦！'
-  },
-  {
-    id: 'monsters',
-    label: '糖果小怪兽',
-    starText: '泡泡勇气星',
-    unlockToast: '点亮 1 颗探索星 ⭐ 泡泡冲锋车出发，三只糖果小怪兽咯咯笑着逃跑啦！'
+    id: 'brushing_game',
+    label: '刷牙超人小游戏',
+    starText: '刷牙小超人 ⭐',
+    unlockToast: '点亮「刷牙小超人 ⭐」探索星！小宇换上天蓝色超人披风啦！'
   },
   {
     id: 'storybook',
-    label: '发光绘本',
-    starText: '刷牙小超人 ⭐',
-    unlockToast: '点亮「刷牙小超人 ⭐」探索星！小宇的牙齿亮晶晶啦！'
+    label: '发光魔法绘本',
+    starText: '晚安故事星',
+    unlockToast: '点亮 1 颗探索星 ⭐ 《刷牙超人小宇》的魔法故事暖暖的！'
   }
 ];

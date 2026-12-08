@@ -207,6 +207,71 @@ export class SoundManager {
     this._playToneSequence([523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98], 0.08, 'triangle', 0.1);
   }
 
+  playBookUnfold() {
+    this.playPageFlip();
+    setTimeout(() => {
+      this._playToneSequence([392.0, 523.25, 659.25, 783.99, 1046.5], 0.07, 'sine', 0.075);
+    }, 110);
+  }
+
+  playFoamSquirt() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(860, now + 0.14);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.2);
+    this._playToneSequence([783.99, 1046.5, 1318.5], 0.045, 'triangle', 0.065);
+  }
+
+  playBrushScrub() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this._lastScrubAt && now - this._lastScrubAt < 0.095) return;
+    this._lastScrubAt = now;
+
+    const bufferSize = Math.floor(this.ctx.sampleRate * 0.08);
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      const env = Math.sin((i / bufferSize) * Math.PI);
+      data[i] = (Math.random() * 2 - 1) * env * 0.2;
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1900 + Math.random() * 750, now);
+    filter.Q.value = 1.9;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.075, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    noise.start(now);
+  }
+
+  playMonsterAway() {
+    this._playToneSequence([587.33, 783.99, 1046.5, 1396.91], 0.065, 'sine', 0.095);
+  }
+
+  playVictoryFanfare() {
+    this._playToneSequence([523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093.0], 0.075, 'triangle', 0.105);
+  }
+
   _playWoodTick(delaySec) {
     if (!this.ctx) return;
     const now = this.ctx.currentTime + delaySec;

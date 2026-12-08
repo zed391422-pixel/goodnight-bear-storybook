@@ -1,6 +1,7 @@
 import './styles/main.css';
 import { STORY_PAGES, STORY_VIDEO, MEDALS, STATIONS } from './data/storyData.js';
 import { SoundManager } from './audio/SoundManager.js';
+import { BrushingMiniGame } from './game/BrushingMiniGame.js';
 
 const TOTAL_MEDALS = MEDALS.length;
 
@@ -12,8 +13,9 @@ const appState = {
   currentBookPage: 0,
   nearestStation: null,
   capeUnlocked: false,
+  brushingCompleted: false,
   unlockedMedals: new Set(),
-  activeModal: null // null | 'cinema' | 'book'
+  activeModal: null // null | 'brushing' | 'cinema' | 'book'
 };
 
 const dom = {
@@ -40,6 +42,19 @@ const dom = {
   joystickKnob: document.getElementById('joystick-knob'),
   jumpActionBtn: document.getElementById('jump-action-btn'),
   goldenBloom: document.getElementById('golden-bloom'),
+
+  // Toothbrushing Mini-Game modal
+  brushingModal: document.getElementById('brushing-modal'),
+  brushingCloseBtn: document.getElementById('brushing-close-btn'),
+  brushingCanvas: document.getElementById('brushing-canvas'),
+  brushingFoamBtn: document.getElementById('brushing-foam-btn'),
+  brushingProgressText: document.getElementById('brushing-progress-text'),
+  brushingPrompt: document.getElementById('brushing-prompt'),
+  brushingVictory: document.getElementById('brushing-victory'),
+  victoryWatchBtn: document.getElementById('victory-watch-btn'),
+  victoryReturnBtn: document.getElementById('victory-return-btn'),
+  victoryReplayBtn: document.getElementById('victory-replay-btn'),
+  beatPills: Array.from(document.querySelectorAll('.beat-pill')),
 
   // Cinema modal (single definitive video)
   cinemaModal: document.getElementById('cinema-modal'),
@@ -75,30 +90,70 @@ const dom = {
 
 const sound = new SoundManager();
 
-let roomScene = null;
+let bookScene = null;
 let sceneInitPromise = null;
 
-function ensureRoomScene() {
-  if (roomScene) return Promise.resolve(roomScene);
+function ensureBookScene() {
+  if (bookScene) return Promise.resolve(bookScene);
   if (!sceneInitPromise) {
-    sceneInitPromise = import('./scene/StorybookRoom3D.js').then(({ StorybookRoom3D }) => {
-      roomScene = new StorybookRoom3D(dom.canvas, {
+    sceneInitPromise = import('./scene/OrigamiPopUpBook.js').then(({ OrigamiPopUpBook }) => {
+      bookScene = new OrigamiPopUpBook(dom.canvas, {
         onStationTrigger: (id) => handleStationTrigger(id),
         onProximityChange: (id) => updateProximityUI(id)
       });
       if (appState.capeUnlocked) {
-        roomScene.setCapeUnlocked(true);
+        bookScene.setCapeUnlocked(true);
       }
-      return roomScene;
+      if (appState.brushingCompleted) {
+        bookScene.setBrushingCompleted(true);
+      }
+      return bookScene;
     });
   }
   return sceneInitPromise;
 }
 
-// 首屏欢迎卡片先秒出，60ms 后静默预加载 3D 卧室，保证首屏秒开
+// 首屏欢迎卡片先秒出（<100 KB），60ms 后静默预加载 3D 折纸立体书
 setTimeout(() => {
-  ensureRoomScene().catch(() => {});
+  ensureBookScene().catch(() => {});
 }, 60);
+
+const brushingGame = new BrushingMiniGame(
+  {
+    modal: dom.brushingModal,
+    canvas: dom.brushingCanvas,
+    foamBtn: dom.brushingFoamBtn,
+    progressText: dom.brushingProgressText,
+    promptText: dom.brushingPrompt,
+    victoryOverlay: dom.brushingVictory,
+    watchVideoBtn: dom.victoryWatchBtn,
+    returnBookBtn: dom.victoryReturnBtn,
+    replayBtn: dom.victoryReplayBtn,
+    beatPills: dom.beatPills
+  },
+  {
+    sound,
+    onVictory: () => {
+      appState.brushingCompleted = true;
+      if (bookScene) {
+        bookScene.setBrushingCompleted(true);
+      }
+      unlockCape(false);
+      unlockMedal(
+        'brushing_game',
+        '🏅 通关刷牙小游戏！纸片小宇已换上真实手绘天蓝色超人披风啦！'
+      );
+    },
+    onWatchVideo: () => {
+      appState.activeModal = null;
+      openCinemaDirect();
+    },
+    onReturnBook: () => {
+      closeBrushingGame();
+      showToast('✨ 小宇披着天蓝色超人披风回到折纸立体书啦，快带他在书页上逛一逛吧！');
+    }
+  }
+);
 
 function showToast(text) {
   dom.storyToastText.textContent = text;
@@ -120,12 +175,12 @@ function updateProximityUI(stationId) {
 function unlockCape(announce = true) {
   if (appState.capeUnlocked) return;
   appState.capeUnlocked = true;
-  if (roomScene) {
-    roomScene.setCapeUnlocked(true);
+  if (bookScene) {
+    bookScene.setCapeUnlocked(true);
   }
   if (announce) {
     sound.playCapeFanfare();
-    showToast('✨ 全部 4 颗探索星点亮！小宇披上天蓝色超人小斗篷啦！');
+    showToast('✨ 全部探索星点亮！纸片小宇披上天蓝色超人披风啦！');
   }
 }
 
@@ -141,7 +196,7 @@ function unlockMedal(medalId, customMessage) {
 
   const medalMeta = MEDALS.find((m) => m.id === medalId);
   if (isNew) {
-    if (count === TOTAL_MEDALS) {
+    if (count === TOTAL_MEDALS && !appState.capeUnlocked) {
       unlockCape(true);
     } else {
       sound.playStarUnlock();
@@ -157,17 +212,14 @@ function handleStationTrigger(id) {
   if (!appState.entered || appState.activeModal) return;
 
   switch (id) {
+    case 'brushing_game':
+      openBrushingGame();
+      break;
     case 'storybook':
       openCinemaWithZoom();
       break;
     case 'nightlight':
       toggleNightlightMode();
-      break;
-    case 'clock':
-      triggerAlarmClock();
-      break;
-    case 'monsters':
-      triggerCandyMonsters();
       break;
     case 'bookshelf':
       openBookReader();
@@ -176,40 +228,45 @@ function handleStationTrigger(id) {
 }
 
 function toggleNightlightMode() {
-  if (!roomScene) return;
-  const isMoon = roomScene.toggleMoonlightMode();
+  if (!bookScene) return;
+  const isMoon = bookScene.toggleMoonlightMode();
   appState.isMoonlightMode = isMoon;
   document.body.classList.toggle('mode-moonlight', isMoon);
   document.body.classList.toggle('mode-warm', !isMoon);
 
-  dom.modeIndicator.textContent = isMoon ? '梦幻星空月光模式' : '温暖睡前夜灯模式';
+  dom.modeIndicator.textContent = isMoon ? '梦幻星空月光模式' : '温暖台灯阅读模式';
   sound.playLampToggle(isMoon);
 
   const modeMsg = isMoon
-    ? '小熊夜灯切换到「梦幻星空月光模式」啦，窗外星月银光正洒满卧室！'
-    : '小熊夜灯回到「温暖睡前夜灯模式」啦，琥珀色小熊肚皮暖洋洋的～';
+    ? '月亮折纸卡切换到「梦幻星空月光模式」啦，萤火微光与星月正洒满整本立体书！'
+    : '回到「温暖台灯阅读模式」啦，书桌暖灯把棉纸页照得暖洋洋的～';
 
   unlockMedal('nightlight', modeMsg);
 }
 
-function triggerAlarmClock() {
-  if (!roomScene) return;
-  roomScene.triggerClockWobble();
-  sound.playClockChime();
-  unlockMedal(
-    'clock',
-    '叮铃铃～ 晚上八点半啦！小宇正准备刷牙，快带他去书桌翻开会发光的绘本吧！'
-  );
+/* =========================================================================
+   刷牙超人打怪小游戏浮层（打开时暂停 3D 渲染释放性能，关闭时恢复）
+   ========================================================================= */
+function openBrushingGame() {
+  if (!appState.entered) return;
+  appState.activeModal = 'brushing';
+  dom.proximityBar.classList.add('is-hidden');
+  if (bookScene) bookScene.pause();
+  sound.playBubblePop();
+  brushingGame.open();
 }
 
-function triggerCandyMonsters() {
-  if (!roomScene) return;
-  roomScene.triggerCandyMonstersPlay();
-  sound.playBubblePop();
-  unlockMedal(
-    'monsters',
-    '🫧 泡泡冲锋车出发！小宇挥动星星牙刷，三只糖果小怪兽咯咯笑着四处逃跑啦！'
-  );
+function closeBrushingGame() {
+  if (appState.activeModal !== 'brushing') return;
+  brushingGame.close();
+  appState.activeModal = null;
+  if (bookScene) {
+    bookScene.resume();
+    if (appState.capeUnlocked) {
+      bookScene.setCapeUnlocked(true);
+    }
+  }
+  updateProximityUI(appState.nearestStation);
 }
 
 /* =========================================================================
@@ -254,14 +311,23 @@ function syncVideoPlayUI() {
   dom.videoCenterPlay.classList.toggle('is-hidden', !paused);
 }
 
+function openCinemaDirect() {
+  sound.duckBgmForVideo();
+  dom.proximityBar.classList.add('is-hidden');
+  if (bookScene) bookScene.pause();
+  appState.activeModal = 'cinema';
+  dom.cinemaModal.classList.remove('is-hidden');
+  loadStoryVideo(true);
+}
+
 function openCinemaWithZoom() {
-  if (!roomScene) return;
+  if (!bookScene) return;
   sound.playMagicBloom(0.6);
   sound.duckBgmForVideo();
   dom.proximityBar.classList.add('is-hidden');
 
-  roomScene.focusStorybookAndEnter(() => {
-    roomScene.pause();
+  bookScene.focusStorybookAndEnter(() => {
+    bookScene.pause();
 
     appState.activeModal = 'cinema';
     dom.cinemaModal.classList.remove('is-hidden');
@@ -281,21 +347,13 @@ function closeCinema(completedStory = false) {
   dom.cinemaModal.classList.add('is-hidden');
   appState.activeModal = null;
 
-  if (roomScene) roomScene.returnFromStorybook();
+  if (bookScene) bookScene.returnFromStorybook();
   sound.restoreBgmAfterVideo();
 
-  if (completedStory && !appState.capeUnlocked) {
-    unlockCape(false);
-    unlockMedal(
-      'storybook',
-      '《刷牙超人小宇》看完啦！小宇披上了天蓝色超人小斗篷，今晚也要乖乖刷牙哦！'
-    );
-  } else {
-    const congrats = completedStory
-      ? '《刷牙超人小宇》看完啦！已点亮「刷牙小超人 ⭐」探索星，今晚也要乖乖刷牙哦！'
-      : '已回到小宇的 3D 晚安卧室，点亮「刷牙小超人 ⭐」探索星！';
-    unlockMedal('storybook', congrats);
-  }
+  const congrats = completedStory
+    ? '《刷牙超人小宇》有声动画看完啦！点亮「晚安故事星 ⭐」，今晚也要乖乖刷牙哦！'
+    : '已回到小宇的折纸立体书，点亮「晚安故事星 ⭐」！';
+  unlockMedal('storybook', congrats);
   updateProximityUI(appState.nearestStation);
 }
 
@@ -364,14 +422,14 @@ function closeBookReader() {
 }
 
 /* =========================================================================
-   虚拟摇杆（左下角，手机触控与桌面拖拽均丝滑支持）
+   虚拟摇杆（左下角，手机触控与桌面拖拽丝滑支持）
    ========================================================================= */
 function bindVirtualJoystick() {
   const pad = dom.virtualJoystick;
   const knob = dom.joystickKnob;
   let activePointerId = null;
   let center = { x: 0, y: 0 };
-  let maxRadius = 32;
+  let maxRadius = 30;
 
   const updateKnob = (clientX, clientY) => {
     const dx = clientX - center.x;
@@ -384,11 +442,10 @@ function bindVirtualJoystick() {
 
     knob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
 
-    // Screen-up (negative dy) maps to +Y forward relative to camera!
     const normX = kx / maxRadius;
     const normY = -ky / maxRadius;
-    if (roomScene) {
-      roomScene.setJoystickInput(normX, normY);
+    if (bookScene) {
+      bookScene.setJoystickInput(normX, normY);
     }
   };
 
@@ -396,8 +453,8 @@ function bindVirtualJoystick() {
     activePointerId = null;
     pad.classList.remove('is-active');
     knob.style.transform = 'translate(0px, 0px)';
-    if (roomScene) {
-      roomScene.setJoystickInput(0, 0);
+    if (bookScene) {
+      bookScene.setJoystickInput(0, 0);
     }
   };
 
@@ -438,8 +495,8 @@ function bindKeyboardControls() {
   const pressed = new Set();
 
   const syncKeys = () => {
-    if (!roomScene || !appState.entered || appState.activeModal) {
-      if (roomScene) roomScene.setKeyInput(0, 0);
+    if (!bookScene || !appState.entered || appState.activeModal) {
+      if (bookScene) bookScene.setKeyInput(0, 0);
       return;
     }
     let kx = 0;
@@ -448,13 +505,15 @@ function bindKeyboardControls() {
     if (pressed.has('KeyD') || pressed.has('ArrowRight')) kx += 1;
     if (pressed.has('KeyW') || pressed.has('ArrowUp')) ky += 1;
     if (pressed.has('KeyS') || pressed.has('ArrowDown')) ky -= 1;
-    roomScene.setKeyInput(kx, ky);
+    bookScene.setKeyInput(kx, ky);
   };
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (!dom.sheetPopover.classList.contains('is-hidden')) {
         dom.sheetPopover.classList.add('is-hidden');
+      } else if (appState.activeModal === 'brushing') {
+        closeBrushingGame();
       } else if (appState.activeModal === 'cinema') {
         closeCinema(false);
       } else if (appState.activeModal === 'book') {
@@ -476,8 +535,8 @@ function bindKeyboardControls() {
 
     if (e.code === 'Space') {
       e.preventDefault();
-      if (roomScene) {
-        roomScene.triggerJumpWave();
+      if (bookScene) {
+        bookScene.triggerJumpWave();
         sound.playJumpHop();
       }
       return;
@@ -516,18 +575,22 @@ function bindUIEvents() {
   dom.enterRoomBtn.addEventListener('click', async () => {
     if (appState.entered) return;
     const labelSpan = dom.enterRoomBtn.querySelector('span:last-child');
-    if (!roomScene && labelSpan) {
-      labelSpan.textContent = '正在推开 3D 魔法书屋…';
+    if (!bookScene && labelSpan) {
+      labelSpan.textContent = '正在展开立体折纸绘本…';
     }
-    await ensureRoomScene();
+    await ensureBookScene();
     appState.entered = true;
     await sound.unlockAndStartBgm();
+    sound.playBookUnfold();
+
+    // Physically unfold the 3D hardcover pop-up book!
+    bookScene.unfoldBook(false);
 
     dom.welcomeCurtain.classList.add('is-dismissed');
     dom.roomHud.classList.remove('is-hidden');
     dom.toastDock.classList.remove('is-hidden');
     dom.roomControls.classList.remove('is-hidden');
-    updateProximityUI(roomScene.getNearestStation());
+    updateProximityUI(bookScene.getNearestStation());
   });
 
   // 靠近互动点浮动按钮
@@ -537,44 +600,48 @@ function bindUIEvents() {
     }
   });
 
-  // 跳一跳 / 挥牙刷按钮
+  // 跳一跳按钮
   dom.jumpActionBtn.addEventListener('click', () => {
-    if (!roomScene || !appState.entered || appState.activeModal) return;
-    roomScene.triggerJumpWave();
+    if (!bookScene || !appState.entered || appState.activeModal) return;
+    bookScene.triggerJumpWave();
     sound.playJumpHop();
   });
 
-  // 底部快捷入口（看动画 / 翻绘本）
+  // 底部快捷入口（玩刷牙小游戏 / 看动画 / 翻绘本）
   document.querySelectorAll('[data-action]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const action = btn.dataset.action;
+      if (action === 'open-brushing') handleStationTrigger('brushing_game');
       if (action === 'open-video') handleStationTrigger('storybook');
       if (action === 'open-book') handleStationTrigger('bookshelf');
     });
   });
 
+  // 刷牙小游戏关闭按钮
+  dom.brushingCloseBtn.addEventListener('click', closeBrushingGame);
+
   // 相机模式切换：自由环看 <-> 跟随小宇
   dom.camModeToggle.addEventListener('click', () => {
-    if (!roomScene) return;
+    if (!bookScene) return;
     const nextMode = appState.cameraMode === 'orbit' ? 'follow' : 'orbit';
-    appState.cameraMode = roomScene.setCameraMode(nextMode);
+    appState.cameraMode = bookScene.setCameraMode(nextMode);
     dom.camModeToggle.classList.toggle('is-follow', appState.cameraMode === 'follow');
     dom.camModeLabel.textContent = appState.cameraMode === 'follow' ? '跟随小宇' : '自由环看';
     showToast(
       appState.cameraMode === 'follow'
-        ? '🎥 已切换到「跟随小宇」视角，镜头会轻轻跟着小宇散步哦！'
-        : '🎥 已切换到「自由环看」视角，双指缩放、单指 360° 自由转着看卧室！'
+        ? '🎥 已切换到「跟随小宇」视角，镜头会轻轻跟着纸片小宇散步哦！'
+        : '🎥 已切换到「自由环看」视角，双指缩放、单指 360° 欣赏折纸立体书！'
     );
   });
 
   // 回正视角按钮
   dom.resetCamBtn.addEventListener('click', () => {
-    if (!roomScene) return;
-    roomScene.resetCamera();
+    if (!bookScene) return;
+    bookScene.resetCamera();
     appState.cameraMode = 'orbit';
     dom.camModeToggle.classList.remove('is-follow');
     dom.camModeLabel.textContent = '自由环看';
-    showToast('↺ 已平滑回到最佳立体书屋视角！');
+    showToast('↺ 已平滑回到最佳折纸立体书视角！');
   });
 
   // 轻音乐开关
@@ -590,10 +657,10 @@ function bindUIEvents() {
   dom.medalPill.addEventListener('click', () => {
     const remaining = MEDALS.filter((m) => !appState.unlockedMedals.has(m.id)).map((m) => m.label);
     if (remaining.length === 0) {
-      showToast('✨ 4/4 晚安探索星全部点亮！超人小宇正披着天蓝小斗篷守护卧室！');
+      showToast('✨ 3/3 探索星全部点亮！超人小宇正披着天蓝披风守护立体书！');
     } else {
       showToast(
-        `已点亮 ${appState.unlockedMedals.size}/${TOTAL_MEDALS} 颗探索星，带小宇去试试互动：${remaining.join('、')}`
+        `已点亮 ${appState.unlockedMedals.size}/${TOTAL_MEDALS} 颗探索星，还可以试试：${remaining.join('、')}`
       );
     }
   });
@@ -671,7 +738,7 @@ function bindUIEvents() {
       renderBookPage(appState.currentBookPage + 1, true);
     } else {
       closeBookReader();
-      showToast('翻完 8 页《刷牙超人小宇》啦！也可以去书桌翻开发光绘本看有声动画哦～');
+      showToast('翻完 8 页《刷牙超人小宇》啦！快去玩刷牙小游戏或看有声动画吧～');
     }
   });
 
@@ -705,14 +772,14 @@ function bindUIEvents() {
   // 切后台或锁屏时自动省电静音，返回前台后恢复
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      if (roomScene) roomScene.pause();
+      if (bookScene) bookScene.pause();
       sound.pauseForHidden();
       if (!dom.storyVideo.paused) {
         dom.storyVideo.pause();
       }
     } else {
-      if (appState.activeModal !== 'cinema') {
-        if (roomScene) roomScene.resume();
+      if (appState.activeModal !== 'cinema' && appState.activeModal !== 'brushing') {
+        if (bookScene) bookScene.resume();
         sound.resumeFromHidden();
       }
     }
@@ -736,13 +803,14 @@ function bindUIEvents() {
 initBookDots();
 bindUIEvents();
 
-// 暴露只读运行态与 QA 验证钩子（支持真实相机轨道旋转、小宇寻路移动与状态核查）
+// 暴露只读运行态与 QA 验证钩子
 window.__GOODNIGHT_BEAR__ = {
   getState: () => {
-    const sceneInfo = roomScene ? roomScene.getDebugState() : null;
+    const sceneInfo = bookScene ? bookScene.getDebugState() : null;
     return {
       entered: appState.entered,
-      sceneReady: Boolean(roomScene),
+      sceneReady: Boolean(bookScene),
+      unfoldDone: sceneInfo ? sceneInfo.unfoldDone : false,
       isPaused: sceneInfo ? sceneInfo.isPaused : true,
       isMoonlightMode: appState.isMoonlightMode,
       cameraMode: appState.cameraMode,
@@ -751,6 +819,9 @@ window.__GOODNIGHT_BEAR__ = {
       cameraDistance: sceneInfo ? sceneInfo.cameraDistance : null,
       xiaoyuPos: sceneInfo ? sceneInfo.xiaoyuPos : null,
       capeUnlocked: appState.capeUnlocked,
+      superheroMode: sceneInfo ? sceneInfo.superheroMode : false,
+      brushingCompleted: appState.brushingCompleted,
+      brushingPhase: brushingGame.phase,
       nearestStation: appState.nearestStation,
       activeModal: appState.activeModal,
       currentBookPage: appState.currentBookPage + 1,
@@ -762,24 +833,26 @@ window.__GOODNIGHT_BEAR__ = {
     };
   },
   orbitBy: (dAzimuth = 0, dPolar = 0) => {
-    if (roomScene) roomScene.orbitBy(dAzimuth, dPolar);
+    if (bookScene) bookScene.orbitBy(dAzimuth, dPolar);
   },
   walkTo: (x, z, immediate = false) => {
-    if (roomScene) roomScene.walkTo(x, z, immediate);
+    if (bookScene) bookScene.walkTo(x, z, immediate);
   },
   triggerStation: (stationId) => {
     handleStationTrigger(stationId);
   },
-  unlockAllForQA: () => {
-    for (const m of MEDALS) {
-      appState.unlockedMedals.add(m.id);
-      const slot = dom.medalStars.querySelector(`[data-medal="${m.id}"]`);
-      if (slot) slot.classList.add('is-lit');
-    }
-    dom.medalCount.textContent = `${TOTAL_MEDALS}/${TOTAL_MEDALS} 探索星`;
-    unlockCape(true);
-    if (roomScene) {
-      roomScene.triggerCandyMonstersPlay();
-    }
+  openBrushingGame: () => {
+    openBrushingGame();
+  },
+  simulateBrushingMidPlayForQA: () => {
+    if (appState.activeModal !== 'brushing') openBrushingGame();
+    brushingGame.simulateMidPlayForQA();
+  },
+  completeBrushingGameForQA: () => {
+    if (appState.activeModal !== 'brushing') openBrushingGame();
+    brushingGame.completeForQA();
+  },
+  closeBrushingGame: () => {
+    closeBrushingGame();
   }
 };
