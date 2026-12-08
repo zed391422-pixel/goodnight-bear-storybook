@@ -266,6 +266,10 @@ export class PopUpRoomScene {
     // Interactive hotspot registry
     this.clickableMeshes = [];
     this.hotspotAnchors = {};
+    this.cloudLeftBaseX = -1.38;
+    this.cloudRightBaseX = 1.44;
+    this.bookBaseY = -1.36;
+    this.shelfBaseY = -1.58;
 
     this._initRenderer();
     this._initSceneAndLights();
@@ -657,7 +661,7 @@ export class PopUpRoomScene {
   }
 
   _buildStardust() {
-    const count = 115;
+    const count = window.innerWidth < 600 ? 72 : 115;
     const positions = new Float32Array(count * 3);
     const seeds = new Float32Array(count);
 
@@ -732,7 +736,7 @@ export class PopUpRoomScene {
       if (this.isPaused || this.isTransitioningToBook) return;
 
       // Treat short taps/clicks as hotspot raycasts
-      if (this.pointerMovedDist < 10) {
+      if (this.pointerMovedDist < 14) {
         const hitId = this._raycastHotspot(e.clientX, e.clientY);
         if (hitId && this.callbacks.onHotspotClick) {
           this.callbacks.onHotspotClick(hitId);
@@ -775,23 +779,78 @@ export class PopUpRoomScene {
     this.camera.updateProjectionMatrix();
 
     // Responsive framing so the entire pop-up diorama + all 4 hotspots fit
-    // cleanly inside mobile portrait (390x844) and desktop landscape (1280x800)
+    // cleanly inside mobile portrait (360-390px) and desktop landscape (1280x800)
     const aspect = width / height;
     if (aspect < 0.72) {
-      // Mobile portrait (e.g. 390x844 -> aspect 0.46)
-      this.baseCameraPos.set(0, -0.14, 11.4);
-      this.baseLookAt.set(0, -0.22, 0);
+      // Mobile portrait (360x740, 375x667, 390x844): pull camera back and tuck
+      // foreground books inward so neither left nor right card edges ever clip
+      const narrowBoost = aspect < 0.5 ? 0.55 : 0;
+      this.baseCameraPos.set(0, -0.02, 12.2 + narrowBoost);
+      this.baseLookAt.set(0, -0.24, 0);
       this.stageGroup.scale.setScalar(0.95);
+
+      this.bookBaseY = -1.42;
+      this.shelfBaseY = -1.56;
+      this.bookGroup.position.set(0.82, this.bookBaseY, 0.54);
+      this.bookGroup.scale.setScalar(0.82);
+      this.shelfBookGroup.position.set(-0.90, this.shelfBaseY, 0.48);
+      this.shelfBookGroup.scale.setScalar(0.82);
+      this.cloudLeftBaseX = -1.04;
+      this.cloudRightBaseX = 1.12;
+
+      if (this.hotspotAnchors.nightlight) {
+        this.hotspotAnchors.nightlight.offset.set(-0.18, 0.56, 0.12);
+      }
+      if (this.hotspotAnchors.clock) {
+        this.hotspotAnchors.clock.offset.set(0.28, 0.24, 0.12);
+      }
+      if (this.hotspotAnchors.storybook) {
+        this.hotspotAnchors.storybook.offset.set(0, -0.46, 0.14);
+      }
+      if (this.hotspotAnchors.bookshelf) {
+        this.hotspotAnchors.bookshelf.offset.set(0, -0.44, 0.12);
+      }
     } else if (aspect < 1.15) {
       // Tablet / square
-      this.baseCameraPos.set(0, -0.08, 9.7);
+      this.baseCameraPos.set(0, -0.08, 9.8);
       this.baseLookAt.set(0, -0.18, 0);
       this.stageGroup.scale.setScalar(0.97);
+
+      this.bookBaseY = -1.36;
+      this.shelfBaseY = -1.58;
+      this.bookGroup.position.set(1.06, this.bookBaseY, 0.54);
+      this.bookGroup.scale.setScalar(0.95);
+      this.shelfBookGroup.position.set(-1.18, this.shelfBaseY, 0.48);
+      this.shelfBookGroup.scale.setScalar(0.95);
+      this.cloudLeftBaseX = -1.28;
+      this.cloudRightBaseX = 1.34;
     } else {
       // Desktop landscape (e.g. 1280x800 -> aspect 1.6)
       this.baseCameraPos.set(0, -0.08, 9.5);
       this.baseLookAt.set(0, -0.24, 0);
       this.stageGroup.scale.setScalar(0.95);
+
+      this.bookBaseY = -1.36;
+      this.shelfBaseY = -1.58;
+      this.bookGroup.position.set(1.14, this.bookBaseY, 0.54);
+      this.bookGroup.scale.setScalar(1);
+      this.shelfBookGroup.position.set(-1.26, this.shelfBaseY, 0.48);
+      this.shelfBookGroup.scale.setScalar(1);
+      this.cloudLeftBaseX = -1.38;
+      this.cloudRightBaseX = 1.44;
+
+      if (this.hotspotAnchors.nightlight) {
+        this.hotspotAnchors.nightlight.offset.set(-0.34, 0.56, 0.12);
+      }
+      if (this.hotspotAnchors.clock) {
+        this.hotspotAnchors.clock.offset.set(0.32, 0.18, 0.12);
+      }
+      if (this.hotspotAnchors.storybook) {
+        this.hotspotAnchors.storybook.offset.set(0, -0.44, 0.14);
+      }
+      if (this.hotspotAnchors.bookshelf) {
+        this.hotspotAnchors.bookshelf.offset.set(0, -0.42, 0.12);
+      }
     }
 
     if (!this.isPaused) {
@@ -872,15 +931,15 @@ export class PopUpRoomScene {
     this.stageGroup.rotation.x = this.currentRotX + Math.cos(t * 0.38) * 0.008;
 
     // 2. Gentle breathing float for foreground paper-craft props
-    this.bookGroup.position.y = -1.36 + Math.sin(t * 1.65) * 0.055;
+    this.bookGroup.position.y = this.bookBaseY + Math.sin(t * 1.65) * 0.055;
     this.bookGroup.rotation.z = -0.02 + Math.sin(t * 1.1) * 0.018;
     const auraPulse = 1 + Math.sin(t * 2.4) * 0.09;
     this.bookAura.scale.set(2.35 * auraPulse, 2.25 * auraPulse, 1);
 
-    this.shelfBookGroup.position.y = -1.58 + Math.sin(t * 1.35 + 1.4) * 0.045;
+    this.shelfBookGroup.position.y = this.shelfBaseY + Math.sin(t * 1.35 + 1.4) * 0.045;
 
-    this.cloudLeft.position.x = -1.38 + Math.sin(t * 0.52) * 0.08;
-    this.cloudRight.position.x = 1.44 + Math.cos(t * 0.44) * 0.07;
+    this.cloudLeft.position.x = this.cloudLeftBaseX + Math.sin(t * 0.52) * 0.08;
+    this.cloudRight.position.x = this.cloudRightBaseX + Math.cos(t * 0.44) * 0.07;
 
     // 3. Alarm clock elastic wobble & hop animation when clicked
     if (this.clockWobble > 0.001) {

@@ -17,11 +17,11 @@ export class SoundManager {
 
     this.bgmAudio = new Audio(STORY_META.bgmUrl);
     this.bgmAudio.loop = true;
-    this.bgmAudio.preload = 'auto';
+    this.bgmAudio.preload = 'none';
     this.bgmAudio.volume = 0;
 
     this.magicSfx = new Audio(STORY_META.magicBloomSfxUrl);
-    this.magicSfx.preload = 'auto';
+    this.magicSfx.preload = 'metadata';
     this.magicSfx.volume = 0.55;
   }
 
@@ -81,6 +81,18 @@ export class SoundManager {
   restoreBgmAfterVideo() {
     this.bgmTemporarilyDuck = false;
     if (this.bgmEnabled && this.unlocked) {
+      this.startBgm();
+    }
+  }
+
+  pauseForHidden() {
+    if (!this.bgmAudio.paused) {
+      this.bgmAudio.pause();
+    }
+  }
+
+  resumeFromHidden() {
+    if (this.unlocked && this.bgmEnabled && !this.bgmTemporarilyDuck) {
       this.startBgm();
     }
   }

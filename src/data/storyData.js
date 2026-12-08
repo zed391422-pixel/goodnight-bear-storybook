@@ -14,19 +14,19 @@ export const STORY_META = {
 export const VIDEO_VERSIONS = {
   v7: {
     id: 'v7',
-    label: '纯净睡前版',
+    label: '完整故事版',
     badge: '默认推荐',
-    title: '《刷牙超人小宇》· 睡前纯净故事版',
-    desc: '轻柔晚安配乐，沉浸式陪伴宝贝安心刷牙入睡',
+    title: '《刷牙超人小宇》· 完整睡前故事',
+    desc: '轻柔晚安配乐与温柔讲述，陪宝贝安心刷牙入睡',
     src: './assets/video/ep01_v7_bedtime.mp4',
     poster: './assets/images/desk_storybook.jpg'
   },
   v9: {
     id: 'v9',
-    label: '抖音公域版',
-    badge: 'v9.1 对比',
-    title: '《刷牙超人小宇》· 抖音开场对比版',
-    desc: '含真实睡前躲刷牙开场与魔法绘本翻页转场',
+    label: '奇幻开场版',
+    badge: '魔法翻书',
+    title: '《刷牙超人小宇》· 奇幻开场版',
+    desc: '从睡前卧室翻开魔法绘本，走进小宇的刷牙大冒险',
     src: './assets/video/ep01_v9_douyin.mp4',
     poster: './assets/images/room_bed_refusal.jpg'
   }

@@ -36,6 +36,7 @@ const dom = {
   cinemaCloseBtn: document.getElementById('cinema-close-btn'),
   versionPills: Array.from(document.querySelectorAll('.version-pill')),
   storyVideo: document.getElementById('story-video'),
+  videoLoading: document.getElementById('video-loading'),
   videoCenterPlay: document.getElementById('video-center-play'),
   videoPlayToggle: document.getElementById('video-play-toggle'),
   videoSeek: document.getElementById('video-seek'),
@@ -46,6 +47,7 @@ const dom = {
 
   // Book reader modal
   bookModal: document.getElementById('book-modal'),
+  bookSpread: document.getElementById('book-spread'),
   bookCloseBtn: document.getElementById('book-close-btn'),
   bookChapter: document.getElementById('book-chapter'),
   bookArtFrame: document.getElementById('book-art-frame'),
@@ -68,9 +70,9 @@ const pinMap = new Map(dom.hotspotPins.map((el) => [el.dataset.hotspot, el]));
 function updateProjectedHotspots(projected) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const padX = vw < 520 ? 54 : 74;
-  const padTop = 76;
-  const padBottom = 140;
+  const padX = vw < 520 ? 48 : 74;
+  const padTop = vw < 520 ? 68 : 76;
+  const padBottom = vw < 520 ? 128 : 140;
 
   for (const [id, pt] of Object.entries(projected)) {
     const el = pinMap.get(id);
@@ -204,6 +206,7 @@ function loadVideoVersion(versionId, autoPlay = true) {
   dom.videoSeek.value = '0';
   dom.videoTimeCurrent.textContent = '00:00';
   dom.videoTimeDuration.textContent = '00:00';
+  dom.videoLoading.classList.remove('is-hidden');
 
   if (autoPlay) {
     const tryPlay = video.play();
@@ -398,7 +401,24 @@ function bindUIEvents() {
   dom.storyVideo.addEventListener('click', togglePlay);
 
   dom.storyVideo.addEventListener('play', syncVideoPlayUI);
-  dom.storyVideo.addEventListener('pause', syncVideoPlayUI);
+  dom.storyVideo.addEventListener('pause', () => {
+    dom.videoLoading.classList.add('is-hidden');
+    syncVideoPlayUI();
+  });
+  dom.storyVideo.addEventListener('waiting', () => {
+    if (!dom.storyVideo.paused) {
+      dom.videoLoading.classList.remove('is-hidden');
+    }
+  });
+  dom.storyVideo.addEventListener('playing', () => {
+    dom.videoLoading.classList.add('is-hidden');
+  });
+  dom.storyVideo.addEventListener('canplay', () => {
+    dom.videoLoading.classList.add('is-hidden');
+  });
+  dom.storyVideo.addEventListener('error', () => {
+    dom.videoLoading.classList.add('is-hidden');
+  });
   dom.storyVideo.addEventListener('loadedmetadata', () => {
     dom.videoTimeDuration.textContent = formatTime(dom.storyVideo.duration);
   });
@@ -441,20 +461,23 @@ function bindUIEvents() {
     }
   });
 
-  // 触屏左右滑动翻页支持
+  // 触屏左右滑动翻页支持（覆盖整个绘本页区域，避免误触竖向滚动）
   let touchStartX = 0;
-  dom.bookArtFrame.addEventListener(
+  let touchStartY = 0;
+  dom.bookSpread.addEventListener(
     'touchstart',
     (e) => {
       touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
     },
     { passive: true }
   );
-  dom.bookArtFrame.addEventListener(
+  dom.bookSpread.addEventListener(
     'touchend',
     (e) => {
       const dx = e.changedTouches[0].clientX - touchStartX;
-      if (Math.abs(dx) > 42) {
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
         if (dx < 0 && appState.currentBookPage < STORY_PAGES.length - 1) {
           renderBookPage(appState.currentBookPage + 1, true);
         } else if (dx > 0 && appState.currentBookPage > 0) {
@@ -464,6 +487,22 @@ function bindUIEvents() {
     },
     { passive: true }
   );
+
+  // 切后台或锁屏时自动省电静音，返回前台后恢复
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      roomScene.pause();
+      sound.pauseForHidden();
+      if (!dom.storyVideo.paused) {
+        dom.storyVideo.pause();
+      }
+    } else {
+      if (appState.activeModal !== 'cinema') {
+        roomScene.resume();
+        sound.resumeFromHidden();
+      }
+    }
+  });
 
   // 角色设定样卡抽屉
   dom.toggleSheetBtn.addEventListener('click', () => {
